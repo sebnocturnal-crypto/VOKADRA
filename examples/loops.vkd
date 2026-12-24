@@ -1,0 +1,15 @@
+// FizzBuzz
+let n = 1
+
+while n <= 15 {
+    if n % 15 == 0 {
+        echo("FizzBuzz")
+    } else if n % 3 == 0 {
+        echo("Fizz")
+    } else if n % 5 == 0 {
+        echo("Buzz")
+    } else {
+        echo(n)
+    }
+    n = n + 1
+}

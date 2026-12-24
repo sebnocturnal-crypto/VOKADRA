@@ -1,0 +1,59 @@
+// WEATHER. Shows the weather right now, anywhere in the world.
+// The data comes from https://open-meteo.com, which needs no key.
+
+const PLACES = "https://geocoding-api.open-meteo.com/v1/search"
+const FORECAST = "https://api.open-meteo.com/v1/forecast"
+
+fn main() {
+    let city = trim(input("Which city? "))
+    try {
+        show_weather(city)
+    } catch error {
+        echo("Sorry, that did not work.", error.message)
+    }
+}
+
+fn show_weather(city) {
+    let place = find_place(city)
+    let report = parse_json(fetch(FORECAST, {"query": {
+        "latitude": place.latitude,
+        "longitude": place.longitude,
+        "current": "temperature_2m,wind_speed_10m",
+        "temperature_unit": "fahrenheit",
+        "wind_speed_unit": "mph"
+    }}))
+    let now = report.current
+
+    echo("In " + describe(place) + " it is " + str(now.temperature_2m) + " F.")
+    echo("The wind is blowing at " + str(now.wind_speed_10m) + " mph.")
+}
+
+fn find_place(city) {
+    let found = parse_json(fetch(PLACES, {"query": {"name": city, "count": 5}}))
+    if not contains(found, "results") {
+        fail("There is no place called '" + city + "'.")
+    }
+    let places = found.results
+    if len(places) == 1 {
+        return places[0]
+    }
+
+    for i in range(len(places)) {
+        echo(str(i + 1) + ". " + describe(places[i]))
+    }
+    let choice = int(input("Which one? "))
+    if choice < 1 or choice > len(places) {
+        fail("That is not one of the choices.")
+    }
+    return places[choice - 1]
+}
+
+fn describe(place) {
+    let words = [place.name]
+    for part in ["admin1", "country"] {      // admin1 is the state or region
+        if contains(place, part) {
+            push(words, place[part])
+        }
+    }
+    return join(words, ", ")
+}
