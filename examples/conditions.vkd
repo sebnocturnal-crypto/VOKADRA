@@ -1,0 +1,13 @@
+fn describe(power) {
+    if power >= 80 {
+        return "Maximum performance"
+    } else if power >= 50 {
+        return "Normal performance"
+    } else {
+        return "Low performance"
+    }
+}
+
+echo(describe(85))
+echo(describe(60))
+echo(describe(10))

@@ -1,0 +1,26 @@
+// BUTTONS. A small file you can copy into your own projects and import.
+// A button is a dictionary: {"label": "Play", "x": 10, "y": 10, "width": 100, "height": 40}
+
+const SIZE = 24
+
+// Whether the button was clicked just now. Use this in update().
+fn clicked(button) {
+    return mouse_pressed() and hovered(button)
+}
+
+fn hovered(button) {
+    return mouse_in(button.x, button.y, button.width, button.height)
+}
+
+// Use this in draw().
+fn show(button, color, hover_color) {
+    if hovered(button) {
+        color = hover_color
+    }
+    rect(button.x, button.y, button.width, button.height, color)
+
+    // Leave out what does not fit.
+    let label = wrap_text(button.label, SIZE, button.width - 20)[0]
+    let y = button.y + (button.height - text_height(label, SIZE)) / 2
+    text(label, button.x + 10, y, SIZE, "white")
+}
