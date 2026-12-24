@@ -1,3 +1,5 @@
+![VOKADRA logo](vokadra-logo.png)
+
 # VOKADRA
 
 *Command the Machine.*
