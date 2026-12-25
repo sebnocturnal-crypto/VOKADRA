@@ -63,6 +63,7 @@ class Resolver:
         """
         self.interactive = interactive
         self.automatic = automatic
+        self.uses_window = False
         self.errors = []
         try:
             self._resolve(program)
