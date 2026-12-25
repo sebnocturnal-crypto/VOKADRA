@@ -53,8 +53,8 @@ class SpecTests(FolderTestCase):
 
     def test_example_programs(self):
         for path in sorted((ROOT / "examples").glob("*.vkd")):
-            if path.stem in ("guess", "adventure", "pong", "snake", "weather", "chatbot",
-                             "teach_a_robot"):  # these have their own tests
+            if path.stem in ("guess", "adventure", "pong", "snake", "space_battle", "weather",
+                             "chatbot", "teach_a_robot"):  # these have their own tests
                 continue
             with self.subTest(path=path.name):
                 output, errors = run(path.read_text(encoding="utf-8"))

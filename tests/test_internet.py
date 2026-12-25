@@ -309,7 +309,12 @@ class AskTests(ServerTestCase):
     def test_the_window_keeps_drawing(self):
         game = self.wait_in_a_game(lambda game: game.key("+a"))
         self.assertEqual((game.errors, game.output), ([], "true\n"))
-        self.assertEqual(game.value("drawn"), ["", "one", "one two.", "one two.a"])
+        # Depending on frame timing, draw() may also catch the last piece during the wait,
+        # before update() gets back and adds ".".
+        self.assertIn(game.value("drawn"), (
+            ["", "one", "one two.", "one two.a"],
+            ["", "one", "one two", "one two.", "one two.a"],
+        ))
 
     def test_typing_while_waiting(self):
         self.pieces = ["one", " two"]
