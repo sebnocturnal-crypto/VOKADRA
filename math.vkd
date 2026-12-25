@@ -1,5 +1,0 @@
-echo(2 + 3 * 4)
-echo((2 + 3) * 4)
-echo(10 / 4)      // division always gives a float
-echo(17 % 5)      // remainder
-echo(99999999999999999999 * 99999999999999999999)
