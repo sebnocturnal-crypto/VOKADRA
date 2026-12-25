@@ -3,6 +3,7 @@
 The grammar each method implements is written out in docs/LANGUAGE_SPEC.md.
 """
 
+import sys
 from contextlib import contextmanager
 
 from . import ast_nodes as ast
@@ -10,6 +11,9 @@ from .errors import ImportFailure, ParseError, Span
 from .tokens import KEYWORDS, T
 
 MAX_NESTING = 100
+# Each nesting level uses about a dozen Python frames, so raise the limit enough
+# for VKP006 to be reported before Python's own recursion check cuts in.
+MIN_RECURSION_LIMIT = 10_000
 
 EQUALITY = (T.EQUAL_EQUAL, T.BANG_EQUAL)
 COMPARISON = (T.GREATER, T.GREATER_EQUAL, T.LESS, T.LESS_EQUAL)
@@ -28,6 +32,7 @@ class Parser:
         self.field_names = []  # for each class we are inside, the names it gives its objects
 
     def parse(self):
+        sys.setrecursionlimit(max(sys.getrecursionlimit(), MIN_RECURSION_LIMIT))
         first = self.tokens[0]
         imports = []
         self._skip_newlines()
