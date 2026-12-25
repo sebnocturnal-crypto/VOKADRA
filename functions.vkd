@@ -1,0 +1,33 @@
+fn main() {
+    echo(multiply(6, 7))
+    echo(factorial(20))
+
+    let count = make_counter()
+    count()
+    count()
+    echo("count is", count())
+}
+
+// Functions can be used above where they are written.
+fn multiply(a, b) {
+    return a * b
+}
+
+fn factorial(n) {
+    if n <= 1 {
+        return 1
+    }
+    return n * factorial(n - 1)
+}
+
+// An inner function remembers the variables around it.
+fn make_counter() {
+    let total = 0
+
+    fn next() {
+        total = total + 1
+        return total
+    }
+
+    return next
+}
