@@ -1,0 +1,59 @@
+name: cleanup-root
+on:
+  push:
+    paths: ['.github/workflows/cleanup-root.yml']
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean repo root
+        env:
+          APPLY: '0'
+        run: |
+          python3 <<'PY'
+          import os, re, subprocess, sys
+          keep_files={'.gitignore','LICENSE','README.md','pyproject.toml','vokadra-logo.png','Install VOKADRA.bat','Uninstall VOKADRA.bat'}
+          keep_dirs={'benchmarks','core','docs','examples','src','tests'}
+          sub_basenames=set()
+          for root,dirs,files in os.walk('.'):
+              if root=='.': continue
+              if '/.git' in root or root.startswith('./.git'): continue
+              for f in files: sub_basenames.add(f)
+          junk_exact={'HEAD','description','download','exclude','index','main','packed-refs','shallow','package.json','language-configuration.json','vokadra.tmLanguage.json','vokadra.ico'}
+          def normalized(n):
+              return re.sub(r' \(\d+\)(?=\.|$)', '', n)
+          def is_junk(n):
+              if n in junk_exact: return True
+              if re.match(r'^(HEAD|main) \(\d+\)$', n): return True
+              if re.match(r'^pack-.*\.(idx|pack|rev)$', n): return True
+              if n.endswith('.sample'): return True
+              if re.match(r'^[0-9a-f]{7,64}$', n): return True
+              if n.endswith(('.pyd','.so')): return True
+              if re.search(r' \(\d+\)(\.|$)', n): return True
+              return False
+          deleted=[]; kept=[]
+          for n in sorted(os.listdir('.')):
+              if os.path.isdir(n):
+                  if n not in keep_dirs and n!='.git': kept.append(n+'/ (unexpected dir)')
+                  continue
+              if n in keep_files: continue
+              if normalized(n) in sub_basenames or is_junk(n):
+                  deleted.append(n)
+              else:
+                  kept.append(n)
+          print('WOULD_DELETE count', len(deleted))
+          for n in deleted: print('DELETE', n)
+          print('KEPT_NO_COPY count', len(kept))
+          for n in kept: print('KEEP', n)
+          if os.environ.get('APPLY')=='1':
+              for n in deleted: os.remove(n)
+              os.remove('.github/workflows/cleanup-root.yml')
+              subprocess.run(['git','config','user.name','github-actions[bot]'],check=True)
+              subprocess.run(['git','config','user.email','41898282+github-actions[bot]@users.noreply.github.com'],check=True)
+              subprocess.run(['git','add','-A'],check=True)
+              subprocess.run(['git','commit','-m','Clean repo root'],check=True)
+              subprocess.run(['git','push'],check=True)
+          PY
