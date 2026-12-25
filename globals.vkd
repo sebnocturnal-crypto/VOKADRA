@@ -1,0 +1,19 @@
+// The style of most small games: variables outside functions, changed from inside them.
+let x = 0
+let speed = 3
+let hits = 0
+
+fn update() {
+    x += speed
+    if x > 790 or x < 10 {
+        speed = -speed
+        hits += 1
+    }
+}
+
+let i = 0
+while i < 200000 {
+    update()
+    i += 1
+}
+echo(x, hits)
