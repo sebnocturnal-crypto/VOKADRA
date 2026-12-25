@@ -1,5 +1,82 @@
-# VOKADRA for VS Code
+# VOKADRA
 
-Colors for `.vkd` files, matching brackets, and Ctrl+/ to turn lines into comments.
+![VOKADRA logo](vokadra-logo.png)
 
-To run a program, open a terminal in VS Code and type `vokadra run` followed by the file's name.
+**Command the Machine.**
+
+VOKADRA is a general-purpose programming language born talking to AI. In most languages, AI is a library you bolt on. In VOKADRA, asking a model is a verb in the language — and so is teaching your own.
+
+## AI is native
+
+```vokadra
+let chat = new_chat("You are a pirate. Keep your answers short.")
+
+while true {
+    let message = input("You: ")
+    ask(chat, message, write)
+    echo()
+}
+```
+
+No imports. No API plumbing. `new_chat` starts a conversation, `ask` streams the answer. Works with Google Gemini (free tier) or Ollama running privately on your own machine.
+
+## Teach your own AI
+
+```vokadra
+const EXAMPLES = [
+    ["Who are you?", "Beep boop! I am Blip, a tiny robot from Mars!"],
+    ["What is your name?", "Beep! My name is Blip!"]
+]
+
+teach("robot.brain", EXAMPLES)
+let chat = new_chat("", "robot.brain")
+echo(ask(chat, "Who are you?"))
+```
+
+Write questions and answers in plain VOKADRA. `teach()` trains a small AI on your own PC and hands you a `.brain` file your programs can chat with.
+
+## Games built in
+
+Window, sprites, sound, music, mouse — native, not a library. The examples include Snake, Pong, Coin Catcher, and Space Battle (with a boss).
+
+## Kind errors
+
+Most languages punish beginners with a wall of red text. VOKADRA points at the exact line and column, says what is missing, and tells you where it looked.
+
+## The language
+
+- Classes with inheritance, closures, modules
+- Files, internet, JSON
+- Compiled core for speed, with a Python fallback anywhere else
+- VS Code extension with syntax highlighting
+- 264 tests passing
+
+## Speed
+
+Milliseconds, lower is better:
+
+| Test | VOKADRA 0.10 | Python 3.13 |
+|---|---|---|
+| Counting to a million | 74 | 59 |
+| 830,000 function calls | 74 | 25 |
+| Arrays | 59 | 38 |
+| Global variables | 45 | 33 |
+| Bouncing objects | 23 | 9 |
+
+Near Python speed on everyday work — and none of the other languages can `teach()` a robot.
+
+## Install
+
+**Windows (standalone):** download `VOKADRA-0.10.0-standalone-win64.zip` from Releases, extract, and run. No Python install needed. Double-click any `.vkd` file to run it.
+
+**From source:** Python 3.11+; see the language spec in `docs/LANGUAGE_SPEC.md`.
+
+## About
+
+VOKADRA was built by Sebastian (SebNocturnal) — thirteen releases in about thirty-six hours, December 2026. No degree. Just releases.
+
+I don't build prototypes. I build releases.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE). The VOKADRA name and logo are not covered by the code license.
