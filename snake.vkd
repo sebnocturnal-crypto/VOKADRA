@@ -1,0 +1,137 @@
+// SNAKE. Steer with the arrow keys or WASD. Eat, grow, and don't crash.
+
+const CELL = 25
+const COLUMNS = 28
+const ROWS = 20
+const TOP = 50      // room for the score
+
+window(COLUMNS * CELL, ROWS * CELL + TOP, "Snake")
+background("#141a14")
+
+let snake = []       // cells like {"x": 3, "y": 5}, with the head last
+let direction = {}
+let turns = []       // turns waiting to happen, so quick taps are not lost
+let food = {}
+let score = 0
+let best = load("snake.save", 0)      // 0 the first time you play
+let frame = 0
+let crashed = false
+
+start()
+
+fn start() {
+    snake = []
+    for x in range(5, 9) {
+        push(snake, {"x": x, "y": 10})
+    }
+    direction = {"x": 1, "y": 0}
+    turns = []
+    crashed = false
+    score = 0
+    place_food()
+}
+
+fn place_food() {
+    let free = []
+    for x in range(COLUMNS) {
+        for y in range(ROWS) {
+            let cell = {"x": x, "y": y}
+            if not contains(snake, cell) {
+                push(free, cell)
+            }
+        }
+    }
+    if len(free) == 0 {
+        crashed = true  // the snake fills the whole screen!
+        return
+    }
+    food = pick(free)
+}
+
+fn update() {
+    if crashed {
+        if key_pressed("space") {
+            start()
+        }
+        return
+    }
+
+    if key_pressed("up") or key_pressed("w") { turn(0, -1) }
+    if key_pressed("down") or key_pressed("s") { turn(0, 1) }
+    if key_pressed("left") or key_pressed("a") { turn(-1, 0) }
+    if key_pressed("right") or key_pressed("d") { turn(1, 0) }
+
+    // Move once every few frames, and faster as the snake grows.
+    frame += 1
+    if frame >= max(4, 9 - score / 5) {
+        frame = 0
+        move()
+    }
+}
+
+fn turn(x, y) {
+    if len(turns) < 2 {
+        push(turns, {"x": x, "y": y})
+    }
+}
+
+fn move() {
+    if len(turns) > 0 {
+        let next = remove(turns, 0)
+        // The snake cannot turn straight back into itself.
+        if next.x != -direction.x or next.y != -direction.y {
+            direction = next
+        }
+    }
+
+    let head = snake[len(snake) - 1]
+    let next = {"x": head.x + direction.x, "y": head.y + direction.y}
+
+    let ate = next == food
+    if not ate {
+        remove(snake, 0)
+    }
+
+    if next.x < 0 or next.x >= COLUMNS or next.y < 0 or next.y >= ROWS or contains(snake, next) {
+        crashed = true
+        beep(110, 0.4)
+        return
+    }
+
+    push(snake, next)
+    if ate {
+        score += 1
+        if score > best {
+            best = score
+            save("snake.save", best)
+        }
+        beep(660, 0.08)
+        place_food()
+    }
+}
+
+fn draw() {
+    rect(0, 0, COLUMNS * CELL, TOP, "#223022")
+    text("Score: " + str(score), 15, 13, 34, "white")
+    let label = "Best: " + str(best)
+    text(label, COLUMNS * CELL - text_width(label, 34) - 15, 13, 34, "silver")
+
+    circle((food.x + 0.5) * CELL, TOP + (food.y + 0.5) * CELL, CELL * 0.4, "red")
+
+    for i in range(len(snake)) {
+        let color = "green"
+        if i == len(snake) - 1 {
+            color = "lime"
+        }
+        rect(snake[i].x * CELL + 1, TOP + snake[i].y * CELL + 1, CELL - 2, CELL - 2, color)
+    }
+
+    if crashed {
+        centered("Game over", 220, 80, "white")
+        centered("Press space to play again", 290, 34, "silver")
+    }
+}
+
+fn centered(words, y, size, color) {
+    text(words, (COLUMNS * CELL - text_width(words, size)) / 2, y, size, color)
+}
