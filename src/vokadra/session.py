@@ -83,36 +83,36 @@ class Session:
         return []
 
     def enter(self, text, name="<repl>"):
-    """Run one REPL entry. Returns (value, errors). A failed entry declares nothing."""
-    self.graphics.allowed = False
-    resolver = self.resolver
-    symbols, frame = resolver.globals.names, self.interpreter.globals
+        """Run one REPL entry. Returns (value, errors). A failed entry declares nothing."""
+        self.graphics.allowed = False
+        resolver = self.resolver
+        symbols, frame = resolver.globals.names, self.interpreter.globals
 
-    old_symbols = dict(symbols)
-    old_frame = list(frame)
-    old_frame_size = resolver.globals.frame.size
-    old_uses_window = resolver.uses_window
-    succeeded = False
+        old_symbols = dict(symbols)
+        old_frame = list(frame)
+        old_frame_size = resolver.globals.frame.size
+        old_uses_window = resolver.uses_window
+        succeeded = False
 
-    try:
-        program, errors = self.check(text, name, interactive=True)
-        if errors:
-            return None, errors
+        try:
+            program, errors = self.check(text, name, interactive=True)
+            if errors:
+                return None, errors
 
-        self.loader.run()
-        value = self.interpreter.run(program)
-        succeeded = True
-        return value, []
-    except VokadraError as error:
-        return None, [error]
-    finally:
-        if not succeeded:
-            self.loader.forget()
+            self.loader.run()
+            value = self.interpreter.run(program)
+            succeeded = True
+            return value, []
+        except VokadraError as error:
+            return None, [error]
+        finally:
+            if not succeeded:
+                self.loader.forget()
 
-            # Preserve dictionary/list identity for existing closures.
-            symbols.clear()
-            symbols.update(old_symbols)
-            frame[:] = old_frame
+                # Preserve dictionary/list identity for existing closures.
+                symbols.clear()
+                symbols.update(old_symbols)
+                frame[:] = old_frame
 
-            resolver.globals.frame.size = old_frame_size
-            resolver.uses_window = old_uses_window
+                resolver.globals.frame.size = old_frame_size
+                resolver.uses_window = old_uses_window
