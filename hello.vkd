@@ -1,4 +1,0 @@
-fn main() {
-    echo("VOKADRA ONLINE")
-    echo(10 + 20)
-}
