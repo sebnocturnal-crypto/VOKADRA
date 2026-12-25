@@ -83,36 +83,36 @@ class Session:
         return []
 
     def enter(self, text, name="<repl>"):
-        """Run one REPL entry. Returns (value, errors). A failed entry declares nothing."""
-        self.graphics.allowed = False
-        symbols, frame = self.resolver.globals.names, self.interpreter.globals
-        old_symbols, old_frame = dict(symbols), list(frame)
+    """Run one REPL entry. Returns (value, errors). A failed entry declares nothing."""
+    self.graphics.allowed = False
+    resolver = self.resolver
+    symbols, frame = resolver.globals.names, self.interpreter.globals
+
+    old_symbols = dict(symbols)
+    old_frame = list(frame)
+    old_frame_size = resolver.globals.frame.size
+    old_uses_window = resolver.uses_window
+    succeeded = False
+
+    try:
         program, errors = self.check(text, name, interactive=True)
-        ready = False
-        try:
-            if not errors:
-                self.loader.run()
-                ready = True
-        except VokadraError as error:
-            errors = [error]
-        finally:
-            if not ready:
-                self.loader.forget()
-                symbols.clear()
-                symbols.update(old_symbols)
         if errors:
             return None, errors
-        try:
-            return self.interpreter.run(program), []
-        except VokadraError as error:
-            return None, [error]
-        finally:
-            # Undo declarations that never got a value, including after Ctrl+C.
-            for variable, slot in program.body.variables:
-                if slot >= len(frame) or frame[slot] is UNSET:
-                    if variable in old_symbols:
-                        symbols[variable] = old_symbols[variable]
-                        if slot < len(old_frame):
-                            frame[slot] = old_frame[slot]
-                    else:
-                        del symbols[variable]
+
+        self.loader.run()
+        value = self.interpreter.run(program)
+        succeeded = True
+        return value, []
+    except VokadraError as error:
+        return None, [error]
+    finally:
+        if not succeeded:
+            self.loader.forget()
+
+            # Preserve dictionary/list identity for existing closures.
+            symbols.clear()
+            symbols.update(old_symbols)
+            frame[:] = old_frame
+
+            resolver.globals.frame.size = old_frame_size
+            resolver.uses_window = old_uses_window
