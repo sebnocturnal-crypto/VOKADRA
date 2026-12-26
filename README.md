@@ -39,6 +39,8 @@ Write questions and answers in plain VOKADRA. `teach()` trains a small AI on you
 
 Window, sprites, sound, music, mouse — native, not a library. The examples include Snake, Pong, Coin Catcher, and Space Battle (with a boss).
 
+![Space Battle, written in VOKADRA](space-battle.png)
+
 ## Kind errors
 
 Most languages punish beginners with a wall of red text. VOKADRA points at the exact line and column, says what is missing, and tells you where it looked.
@@ -69,7 +71,16 @@ Measured honestly: about 1.3–2.6× slower than CPython 3.13 depending on the t
 
 **Windows (standalone):** download `VOKADRA-0.10.0-standalone-win64.zip` from Releases, extract, and run. No Python install needed. Double-click any `.vkd` file to run it.
 
-**From source:** Python 3.11+; see the language spec in `docs/LANGUAGE_SPEC.md`.
+**Mac / Linux:** with Python 3.11 or newer installed:
+
+```bash
+git clone https://github.com/sebnocturnal-crypto/VOKADRA.git
+cd VOKADRA
+python3 -m pip install .
+vokadra run examples/hello.vkd
+```
+
+That installs the `vokadra` command and its two dependencies. No standalone Mac/Linux build yet — this is the from-source route, and it works today.
 
 ## Developing
 
