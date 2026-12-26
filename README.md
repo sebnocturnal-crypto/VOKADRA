@@ -6,6 +6,55 @@
 
 VOKADRA is a general-purpose programming language born talking to AI. In most languages, AI is a library you bolt on. In VOKADRA, asking a model is a verb in the language — and so is teaching your own.
 
+## Kind errors
+
+VOKADRA is built for beginners. Every mistake comes back as a sentence in plain language, with your line quoted and a suggestion:
+
+```
+Oops — I can't use "price" yet because it hasn't been created.
+Try making it first, like: let price = ...
+  (line 4: echo(price))
+```
+
+No stack traces. No cryptic codes. Just what happened, where, and what to try next.
+
+## Games built in
+
+A window, shapes, sprites, keyboard, mouse, and sound are part of the language — no engine to install:
+
+```vokadra
+game_window(640, 480, "Hello")
+while game_running() {
+    game_clear(20, 20, 40)
+    game_circle(320, 240, 50, 255, 200, 0)
+    game_text("Hello, VOKADRA!", 240, 380, 24, 255, 255, 255)
+    game_frame()
+}
+```
+
+Snake, a 2D platformer, a raycaster, and more live in [`examples/`](examples).
+
+## The language
+
+Classes, closures, modules, pattern matching, lists, maps, strings, file I/O, JSON, and a standard library — everything you'd expect, with error messages that assume you're new:
+
+```vokadra
+class Hero {
+    init(name, hp) {
+        this.name = name
+        this.hp = hp
+    }
+    describe() {
+        return this.name + " has " + str(this.hp) + " hp"
+    }
+}
+
+let party = [new Hero("Ada", 30), new Hero("Rex", 45)]
+for hero in party {
+    echo(hero.describe())
+}
+```
+
 ## AI is native
 
 ```vokadra
@@ -18,82 +67,59 @@ while true {
 }
 ```
 
-No imports. No API plumbing. `new_chat` starts a conversation, `ask` streams the answer. Works with Google Gemini (free tier) or Ollama running privately on your own machine.
+No imports. No API plumbing. `new_chat` starts a conversation, `ask` streams the answer. Works with Google Gemini and local Ollama models — your key, your machine, your choice.
 
 ## Teach your own AI
 
 ```vokadra
 const EXAMPLES = [
     ["Who are you?", "Beep boop! I am Blip, a tiny robot from Mars!"],
-    ["What is your name?", "Beep! My name is Blip!"]
+    ["What is your favorite food?", "I run on electricity, but I dream about pizza."],
+    ["Tell me a joke.", "Why did the robot go on vacation? It needed to recharge!"],
 ]
 
-teach("robot.brain", EXAMPLES)
-let chat = new_chat("", "robot.brain")
-echo(ask(chat, "Who are you?"))
+let bot = teach(EXAMPLES, { epochs: 300 })
+echo(ask(bot, "Who are you?"))
 ```
 
-Write questions and answers in plain VOKADRA. `teach()` trains a small AI on your own PC and hands you a `.brain` file your programs can chat with.
-
-## Games built in
-
-Window, sprites, sound, music, mouse — native, not a library. The examples include Snake, Pong, Coin Catcher, and Space Battle (with a boss).
-
-![Space Battle, written in VOKADRA](space-battle.png)
-
-## Kind errors
-
-Most languages punish beginners with a wall of red text. VOKADRA points at the exact line and column, says what is missing, and tells you where it looked.
-
-![Same mistake in Python and VOKADRA — actual output from both](kind-errors-actual.jpg)
-
-## The language
-
-- Classes with inheritance, closures, modules
-- Files, internet, JSON
-- Compiled core for speed, with a Python fallback anywhere else
-- VS Code extension with syntax highlighting
-- 264 tests passing
+`teach` trains a small neural network **from scratch, inside VOKADRA** — no Python, no GPU, no cloud. It runs on your CPU in seconds and learns to answer in its own words. Save it, load it, ship it with your game.
 
 ## Speed
 
-Milliseconds, lower is better:
+VOKADRA ships with a compiled core. `vokadra build` turns your program into a single standalone executable — no interpreter to install on the other end:
 
-| Test | VOKADRA 0.10 | Python 3.13 |
-|---|---|---|
-| Counting to a million | 74 | 59 |
-| 830,000 function calls | 74 | 25 |
-| Arrays | 59 | 38 |
-| Global variables | 45 | 33 |
-| Bouncing objects | 23 | 9 |
-
-Measured honestly: about 1.3–2.6× slower than CPython 3.13 depending on the test. Python is faster. What Python can't do in one verb is `teach()` a robot — that takes libraries and fifty lines. Here it's one word.
+```
+vokadra build game.vok -o game
+./game
+```
 
 ## Install
 
-**Windows (standalone):** download `VOKADRA-0.10.0-standalone-win64.zip` from Releases, extract, and run. No Python install needed. Double-click any `.vkd` file to run it.
+Download the latest release for Windows, macOS, or Linux from the [Releases page](https://github.com/sebnocturnal-crypto/VOKADRA/releases), unzip it, and run:
 
-**Mac / Linux:** with Python 3.11 or newer installed:
-
-```bash
-git clone https://github.com/sebnocturnal-crypto/VOKADRA.git
-cd VOKADRA
-python3 -m pip install .
-vokadra run examples/hello.vkd
+```
+vokadra hello.vok
 ```
 
-That installs the `vokadra` command and its two dependencies. No standalone Mac/Linux build yet — this is the from-source route, and it works today.
+Or build from source (requires Go):
+
+```
+go build -o vokadra .
+```
 
 ## Developing
 
-From a fresh clone: `python -m pip install pygame-ce truststore pytest`, then `python -m pytest` (no need to install VOKADRA itself first). The suite runs against both interpreters: set `VOKADRA_PLAIN=1` to test the plain-Python interpreter instead of the compiled core in `core/` (rebuild that with `python core/build.py`). Lint with `python -m ruff check src tests core benchmarks`. GitHub Actions runs the same checks on every push.
+```
+go test ./...
+go vet ./...
+```
 
 ## About
 
-VOKADRA was built by Sebastian (SebNocturnal) — thirteen releases in about thirty-six hours, December 2026. No degree. Just releases.
+VOKADRA is built by Sebastian — one person, a lot of late nights, and a belief that programming should be kind to beginners and that AI belongs *in* the language, not bolted on.
 
-I don't build prototypes. I build releases.
+**Command the Machine.**
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE). The VOKADRA name and logo are not covered by the code license.
+MIT — see [LICENSE](LICENSE).
