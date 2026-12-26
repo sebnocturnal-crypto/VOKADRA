@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-fixture","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Half"},"finish_reason":null}]}
+
+data: {"error": {"message": "The service stopped mid-answer.", "type": "server_error"}}
+
