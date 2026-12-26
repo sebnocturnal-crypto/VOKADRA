@@ -77,3 +77,34 @@ static inline void vk_reuse_frame(PyObject *frame) {
         vk_kept[size][vk_kept_count[size]++] = frame;
     }
 }
+
+/* Called from pause with the GIL released. Merely releasing and at once
+   retaking the GIL can starve the main thread for seconds: it wakes, loses
+   the race to this spinning thread, and sleeps again, so a Ctrl-C meant for
+   it is never delivered. Yielding widens the window, and every 256th pause
+   (about every 1.28 million ticks) this thread sleeps for a millisecond,
+   which guarantees the main thread a turn. */
+#ifndef _WIN32
+#include <sched.h>
+#include <time.h>
+#endif
+static inline void vk_yield(void) {
+    static VK_THREAD int pauses;
+    if (++pauses < 256) {
+#ifdef _WIN32
+        Sleep(0);
+#else
+        sched_yield();
+#endif
+        return;
+    }
+    pauses = 0;
+#ifdef _WIN32
+    Sleep(1);
+#else
+    {
+        struct timespec nap = {0, 1000000};
+        nanosleep(&nap, NULL);
+    }
+#endif
+}
