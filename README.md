@@ -63,7 +63,7 @@ Milliseconds, lower is better:
 | Global variables | 45 | 33 |
 | Bouncing objects | 23 | 9 |
 
-Near Python speed on everyday work — and none of the other languages can `teach()` a robot.
+Measured honestly: about 1.3–2.6× slower than CPython 3.13 depending on the test. Python is faster. What Python can't do in one verb is `teach()` a robot — that takes libraries and fifty lines. Here it's one word.
 
 ## Install
 
