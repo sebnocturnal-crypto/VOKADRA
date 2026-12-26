@@ -1,0 +1,1 @@
+{"id": "chatcmpl-fixture", "object": "chat.completion", "model": "small", "choices": [{"index": 0, "message": {"role": "assistant", "content": "all at once"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8}}

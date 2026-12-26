@@ -1,0 +1,63 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }} / ${{ matrix.plain && 'plain Python' || 'compiled core' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        # The language has two interpreters that must agree: the Python one, and the
+        # compiled core in core/. Test both, on every supported Python.
+        plain: [false, true]
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+      VOKADRA_PLAIN: ${{ matrix.plain && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install VOKADRA and test tools
+        run: python -m pip install -e . pytest
+      - name: Build the compiled core from source
+        if: ${{ !matrix.plain && matrix.os != 'windows-latest' }}
+        # Windows already ships a .pyd for every Python here; everywhere else the
+        # shipped binaries do not cover this computer, so build one (needs Cython,
+        # and a C compiler, or ziglang as a fallback).
+        run: |
+          python -m pip install cython ziglang
+          python core/build.py
+      - name: Run the tests
+        run: python -m pytest tests -q
+      - name: Lint (once per run)
+        if: ${{ !matrix.plain && matrix.python-version == '3.13' && matrix.os == 'ubuntu-latest' }}
+        run: |
+          python -m pip install ruff
+          python -m ruff check src tests core benchmarks
+
+  dist:
+    name: Build the distribution files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Build the sdist and the wheel
+        run: |
+          python -m pip install build
+          python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
