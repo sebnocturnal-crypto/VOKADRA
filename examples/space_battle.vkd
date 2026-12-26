@@ -1,0 +1,279 @@
+// SPACE BATTLE. Move with the arrow keys or A and D. Hold space to shoot.
+// Do not let the enemies touch your ship or get past it!
+//
+// Each class below is a blueprint, and the game makes many objects from it.
+// To add your own kind of enemy, look at new_enemy().
+
+const WIDTH = 800
+const HEIGHT = 600
+
+window(WIDTH, HEIGHT, "Space Battle")
+
+class Ship {
+    let x = WIDTH / 2
+    let y = HEIGHT - 60
+    let lives = 3
+    let reload = 0        // frames until it can shoot again
+    let safe = 0          // after a hit, frames until it can be hurt again
+
+    fn update() {
+        if key_down("left") or key_down("a") {
+            self.x -= 7
+        }
+        if key_down("right") or key_down("d") {
+            self.x += 7
+        }
+        self.x = max(30, min(WIDTH - 30, self.x))
+
+        self.safe -= 1
+        self.reload -= 1
+        if key_down("space") and self.reload <= 0 {
+            push(shots, Shot(self.x, self.y - 30))
+            beep(880, 0.04)
+            self.reload = 12
+        }
+    }
+
+    fn hurt() {
+        if self.safe <= 0 {
+            self.lives -= 1
+            self.safe = 90
+            explode(self.x, self.y, "cyan", 40)
+            beep(110, 0.3)
+        }
+    }
+
+    fn draw() {
+        if self.safe > 0 and self.safe % 10 < 5 {
+            return        // blink
+        }
+        rect(self.x - 4, self.y + 18, 8, random(4, 16), "orange")
+        rect(self.x - 26, self.y + 4, 52, 10, "blue")
+        rect(self.x - 8, self.y - 22, 16, 40, "silver")
+        circle(self.x, self.y - 6, 5, "cyan")
+    }
+}
+
+class Shot {
+    let used = false
+
+    fn init(x, y) {
+        self.x = x
+        self.y = y
+    }
+
+    fn update() {
+        self.y -= 11
+    }
+
+    fn is_gone() {
+        return self.used or self.y < -10
+    }
+
+    fn draw() {
+        rect(self.x - 2, self.y - 8, 4, 16, "yellow")
+    }
+}
+
+class Enemy {
+    fn init(x, health, speed, sideways, size, color) {
+        self.x = x
+        self.y = -size
+        self.health = health
+        self.speed = speed
+        self.sideways = sideways
+        self.size = size
+        self.color = color
+        self.points = health * 10
+    }
+
+    fn update() {
+        self.y += self.speed
+        self.x += self.sideways
+        if self.x < self.size or self.x > WIDTH - self.size {
+            self.sideways = -self.sideways
+        }
+        for shot in shots {
+            if not self.is_gone() and not shot.used and self.touches(shot, 4) {
+                shot.used = true
+                self.hit()
+            }
+        }
+        if not self.is_gone() and (self.touches(ship, 18) or self.y > HEIGHT) {
+            self.health = 0
+            ship.hurt()
+        }
+    }
+
+    fn touches(other, distance) {
+        let reach = self.size + distance
+        return abs(self.x - other.x) < reach and abs(self.y - other.y) < reach
+    }
+
+    fn hit() {
+        self.health -= 1
+        if self.is_gone() {
+            score += self.points
+            explode(self.x, self.y, self.color, self.size)
+            beep(160, 0.15)
+        } else {
+            beep(330, 0.04)
+        }
+    }
+
+    fn is_gone() {
+        return self.health <= 0
+    }
+
+    fn draw() {
+        let eye = self.size * 0.4
+        circle(self.x, self.y, self.size, self.color)
+        circle(self.x - eye, self.y, eye / 2, "white")
+        circle(self.x + eye, self.y, eye / 2, "white")
+        if self.health > 1 {
+            text(self.health, self.x - text_width(self.health, 22) / 2, self.y + eye * 0.7, 22, "white")
+        }
+    }
+}
+
+class Spark {
+    let life = 30
+
+    fn init(x, y, color) {
+        self.x = x
+        self.y = y
+        self.color = color
+        self.speed_x = random() * 8 - 4
+        self.speed_y = random() * 8 - 4
+    }
+
+    fn update() {
+        self.x += self.speed_x
+        self.y += self.speed_y
+        self.life -= 1
+    }
+
+    fn is_gone() {
+        return self.life <= 0
+    }
+
+    fn draw() {
+        circle(self.x, self.y, self.life / 8, self.color)
+    }
+}
+
+let best = load("space_battle.save", 0)
+let playing = false
+let score = 0
+let time = 0              // frames since the game started
+let ship = Ship()
+let shots = []
+let enemies = []
+let sparks = []
+
+let stars = []
+for i in range(80) {
+    push(stars, {"x": random(0, WIDTH), "y": random(0, HEIGHT), "speed": random(1, 4)})
+}
+
+fn start() {
+    playing = true
+    score = 0
+    time = 0
+    ship = Ship()
+    shots = []
+    enemies = []
+}
+
+// Health, speed, sideways speed, size, color
+fn new_enemy() {
+    let x = random(60, WIDTH - 60)
+    let faster = time / 3600
+    let kind = random(1, 10)
+    if kind <= 5 {
+        return Enemy(x, 1, 2 + faster, 0, 18, "green")
+    }
+    if kind <= 8 {
+        return Enemy(x, 2, 1.5 + faster, 4, 20, "purple")
+    }
+    return Enemy(x, 5, 1 + faster, 0, 34, "red")
+}
+
+fn explode(x, y, color, count) {
+    for i in range(count) {
+        push(sparks, Spark(x, y, color))
+    }
+}
+
+// Moves everything in an array, and gives back what is still there.
+// This works for any class that has update() and is_gone().
+fn update_all(things) {
+    let left = []
+    for thing in things {
+        thing.update()
+        if not thing.is_gone() {
+            push(left, thing)
+        }
+    }
+    return left
+}
+
+fn update() {
+    for star in stars {
+        star.y = (star.y + star.speed) % HEIGHT
+    }
+    sparks = update_all(sparks)
+
+    if not playing {
+        if key_pressed("enter") {
+            start()
+        }
+        return
+    }
+
+    time += 1
+    if time % max(20, 60 - round(time / 120)) == 0 {
+        push(enemies, new_enemy())
+    }
+    ship.update()
+    shots = update_all(shots)
+    enemies = update_all(enemies)
+
+    if ship.lives == 0 {
+        playing = false
+        if score > best {
+            best = score
+            save("space_battle.save", best)
+        }
+    }
+}
+
+fn draw() {
+    background("#0b0d1f")
+    for star in stars {
+        rect(star.x, star.y, 2, 2, "gray")
+    }
+    for things in [shots, enemies, sparks] {
+        for thing in things {
+            thing.draw()
+        }
+    }
+    text("Score: " + str(score), 20, 16, 34, "gold")
+    let label = "Best: " + str(best)
+    text(label, WIDTH - text_width(label, 34) - 20, 16, 34, "silver")
+
+    if playing {
+        ship.draw()
+        for i in range(ship.lives) {
+            circle(30 + i * 24, 62, 8, "cyan")
+        }
+    } else {
+        centered("SPACE BATTLE", 200, 80, "cyan")
+        centered("Press Enter to play", 290, 40, "white")
+        centered("Arrow keys to move, space to shoot", 340, 28, "gray")
+    }
+}
+
+fn centered(words, y, size, color) {
+    text(words, (WIDTH - text_width(words, size)) / 2, y, size, color)
+}
