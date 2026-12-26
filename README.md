@@ -45,6 +45,8 @@ Window, sprites, sound, music, mouse — native, not a library. The examples inc
 
 Most languages punish beginners with a wall of red text. VOKADRA points at the exact line and column, says what is missing, and tells you where it looked.
 
+![Same mistake in Python and VOKADRA — actual output from both](kind-errors-actual.jpg)
+
 ## The language
 
 - Classes with inheritance, closures, modules
