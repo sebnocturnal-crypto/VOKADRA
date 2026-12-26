@@ -203,12 +203,18 @@ class Model:
         if self.taught == (path, stamp):
             return
         self.forget()
+        layers = self.taught_layers()
         with safe_open(path, "pt") as file:
-            for name, layer in self.taught_layers().items():
-                down, up = (file.get_tensor(f"{name}.{part}").float() for part in ("down", "up"))
-                if down.shape != (RANK, layer.weights.shape[1]) or up.shape != (layer.weights.shape[0], RANK):
+            # Check every shape from the file's listing first, so a .brain made for a
+            # different model is refused before any of it is loaded into memory.
+            for name, layer in layers.items():
+                down = file.get_slice(f"{name}.down").get_shape()
+                up = file.get_slice(f"{name}.up").get_shape()
+                if tuple(down) != (RANK, layer.weights.shape[1]) or tuple(up) != (layer.weights.shape[0], RANK):
                     raise ValueError("wrong shape")
-                layer.down, layer.up = down, up
+            for name, layer in layers.items():
+                layer.down = file.get_tensor(f"{name}.down").float()
+                layer.up = file.get_tensor(f"{name}.up").float()
         self.taught = path, stamp
 
 
@@ -246,7 +252,7 @@ def teach(model, examples, path, about, report):
     for question, answer in examples:
         reply = model.encode(answer + END)
         hurried = question.lower().rstrip("?!. ").replace("'", "") or question
-        earlier = zip(("user", "assistant"), order.choice(short) if short else ())
+        earlier = zip(("user", "assistant"), order.choice(short) if short else (), strict=False)  # may be empty
         ways = ([{"role": "user", "content": question}],
                 [*({"role": role, "content": text} for role, text in earlier), {"role": "user", "content": hurried}])
         lessons.append([(model.encode(prompt(way)), reply) for way in ways])
@@ -294,8 +300,14 @@ def teach(model, examples, path, about, report):
         layer.down, layer.up = layer.down.detach(), layer.up.detach()
         tensors[name + ".down"], tensors[name + ".up"] = layer.down.half(), (layer.up * CALMER).half()
     temporary = path + ".new"
-    save_file(tensors, temporary, about)
-    os.replace(temporary, path)
+    try:
+        save_file(tensors, temporary, about)
+        os.replace(temporary, path)
+    finally:
+        try:
+            os.unlink(temporary)  # after a successful replace it is already gone; after a failure, tidy up
+        except OSError:
+            pass
     model.forget()
     return errors
 
@@ -359,7 +371,12 @@ def serve(folder, write):
 
     def listen():
         for line in sys.stdin:
-            requests.put(json.loads(line))
+            if not line.strip():
+                continue
+            try:
+                requests.put(json.loads(line))
+            except ValueError:
+                os._exit(1)  # a request that cannot be read: stopping tells VOKADRA, instead of hanging silently
         os._exit(0)  # VOKADRA has ended
 
     threading.Thread(target=listen, daemon=True).start()
@@ -388,7 +405,7 @@ def serve(folder, write):
             write({"done": True})
         except Problem as problem:
             write({"problem": problem.args[0], "hint": problem.args[1]})
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - reported to the user, and the teacher carries on
             text = f"{type(error).__name__}: {error}"
             if isinstance(error, MemoryError) or "not enough memory" in text or "can't allocate" in text:
                 write({"problem": "There is not enough free memory for the AI.",

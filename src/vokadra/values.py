@@ -156,6 +156,13 @@ def equal(left, right):
 
     An object, like a function, is equal only to itself.
     """
+    return _equal(left, right, set())
+
+
+def _equal(left, right, seen):
+    # `seen` holds the array/dictionary pairs already being compared, so two
+    # containers that contain themselves (in the same places) compare equal
+    # instead of recursing until Python runs out of stack.
     kind = type(left)
     if kind is not type(right):
         return kind in NUMBERS and type(right) in NUMBERS and left == right
@@ -164,8 +171,12 @@ def equal(left, right):
             return True
         if len(left) != len(right):
             return False
-        for a, b in zip(left, right):
-            if not equal(a, b):
+        pair = id(left), id(right)
+        if pair in seen:
+            return True
+        seen.add(pair)
+        for a, b in zip(left, right, strict=True):
+            if not _equal(a, b, seen):
                 return False
         return True
     if kind is dict:
@@ -173,8 +184,12 @@ def equal(left, right):
             return True
         if len(left) != len(right):
             return False
+        pair = id(left), id(right)
+        if pair in seen:
+            return True
+        seen.add(pair)
         for key in left:
-            if key not in right or not equal(left[key], right[key]):
+            if key not in right or not _equal(left[key], right[key], seen):
                 return False
         return True
     return left == right

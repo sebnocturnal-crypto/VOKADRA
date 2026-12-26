@@ -5,11 +5,10 @@ import sys
 
 from .ai import AI
 from .builtins import make_builtins
-from .environment import UNSET
+from .compiled import make_interpreter
 from .errors import Source, VokadraError
 from .files import Files
 from .graphics import Closed, Graphics
-from .compiled import make_interpreter
 from .lexer import Lexer
 from .modules import Loader
 from .parser import Parser
@@ -23,6 +22,19 @@ from .web import Web
 RECURSION_LIMIT = 250_000
 
 
+def _host_settings():
+    """Settings a VOKADRA session needs from Python itself.
+
+    Done when a session is made, not when the package is imported, so that importing
+    VOKADRA inside another program does not change that program. Creating a session
+    does raise these limits for the rest of the process: VOKADRA integers have no size
+    limit, and Python refuses to convert very long ones to and from text unless told
+    otherwise.
+    """
+    sys.set_int_max_str_digits(0)
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), RECURSION_LIMIT))
+
+
 class Session:
     """A running VOKADRA world. `run` a file once, or `enter` REPL entries repeatedly.
 
@@ -30,7 +42,7 @@ class Session:
     """
 
     def __init__(self, write=None, read_line=None, rng=None, folder=None):
-        sys.setrecursionlimit(max(sys.getrecursionlimit(), RECURSION_LIMIT))
+        _host_settings()
         files = Files(folder)
         self.graphics = Graphics(files)
         self.web = Web()

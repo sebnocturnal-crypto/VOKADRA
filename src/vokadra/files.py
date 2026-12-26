@@ -2,11 +2,14 @@
 
 A file name is looked up next to the program being run, wherever VOKADRA was
 started from. That way a program finds its own files when it is double-clicked.
+Names are confined to that folder (subfolders are fine): a name that resolves
+outside it, by "..", an absolute path or a symbolic link, is an error.
 """
 
 import difflib
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -18,7 +21,7 @@ MAX_FILE = 100_000_000  # bytes
 
 class Files:
     def __init__(self, folder=None):
-        self.folder = Path(folder or os.getcwd())
+        self.folder = Path(folder or os.getcwd()).resolve()
 
     def builtins(self):
         return {
@@ -67,8 +70,12 @@ class Files:
         self._write("save", name, to_json(value, "save") + "\n")
 
     def load(self, name, *default):
-        if default and not self.file_exists(name):
-            return default[0]
+        if default:
+            path = self.place("load", name)
+            if path.is_dir():
+                raise _problem(f"{to_source(name)} is a folder, not a file.")
+            if not path.exists():
+                return default[0]
         self.find("load", name)
         try:
             return parse_json(self.read_file(name))
@@ -96,7 +103,12 @@ class Files:
         need(function, name, str)
         if not name.strip() or "\0" in name:
             raise OperationError(f"{function}() needs the name of a file.")
-        return self.folder / name
+        path = (self.folder / name).resolve()
+        if not path.is_relative_to(self.folder):
+            raise _problem(f"{to_source(name)} is outside the program's folder.",
+                           "Files must stay next to the program (or in a folder inside that one), "
+                           "so a program cannot reach files that are not its own.")
+        return path
 
     @staticmethod
     def _where(path):
@@ -117,16 +129,24 @@ class Files:
             if path.exists() and not path.is_file():
                 raise _problem(f"{to_source(name)} is not a file that can be written.")
             data = text.encode("utf-8", "replace")
-            temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            # An exclusively-created temporary in the same folder: the old name was predictable,
+            # so a symbolic link planted there would have been followed to a file outside it.
+            temporary = None
             try:
-                temporary.write_bytes(data)
+                with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent, prefix=f".{path.name}.",
+                                                 suffix=".tmp", delete=False) as temporary_file:
+                    temporary = Path(temporary_file.name)
+                    temporary_file.write(data)
+                    temporary_file.flush()
+                    os.fsync(temporary_file.fileno())
                 if path.exists():
                     if not os.access(path, os.W_OK):
                         raise PermissionError
                     shutil.copymode(path, temporary)
                 _replace(temporary, path, data)
             finally:
-                temporary.unlink(missing_ok=True)
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
 
 
 def _replace(temporary, path, data):

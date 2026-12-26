@@ -6,7 +6,15 @@ import re
 
 from .json_text import parse_json, to_json
 from .values import (
-    NUMBERS, Builtin, OperationError, check_position, equal, need, remove_item, to_text, type_name,
+    NUMBERS,
+    Builtin,
+    OperationError,
+    check_position,
+    equal,
+    need,
+    remove_item,
+    to_text,
+    type_name,
 )
 
 INTEGER_TEXT = re.compile(r"[+-]?[0-9]+")
@@ -177,15 +185,17 @@ def _sqrt(value):
 
 def _sin(degrees):
     need("sin", degrees, *NUMBERS)
-    if not math.isfinite(degrees):
+    if type(degrees) is float and not math.isfinite(degrees):
         raise OperationError("sin() needs an ordinary number.")
-    # Rounded so that sin(180) is 0 and sin(30) is 0.5, as they should be. Adding 0.0 turns -0.0 into 0.0.
+    # Reduce first: an integer of any size can be taken modulo 360 exactly, and only the
+    # small result is turned into a float. Rounded so that sin(180) is 0 and sin(30) is 0.5,
+    # as they should be. Adding 0.0 turns -0.0 into 0.0.
     return round(math.sin(math.radians(degrees % 360)), 15) + 0.0
 
 
 def _cos(degrees):
     need("cos", degrees, *NUMBERS)
-    if not math.isfinite(degrees):
+    if type(degrees) is float and not math.isfinite(degrees):
         raise OperationError("cos() needs an ordinary number.")
     return round(math.cos(math.radians(degrees % 360)), 15) + 0.0
 
@@ -193,7 +203,14 @@ def _cos(degrees):
 def _angle_to(x1, y1, x2, y2):
     for value in (x1, y1, x2, y2):
         need("angle_to", value, *NUMBERS)
-    angle = math.degrees(math.atan2(y2 - y1, x2 - x1)) % 360
+    across, down = x2 - x1, y2 - y1
+    try:
+        angle = math.degrees(math.atan2(down, across)) % 360
+    except OverflowError:
+        # Integers too large to become floats: scale the differences down first.
+        # Dividing two integers gives their ratio as a float, however large they are.
+        biggest = max(abs(across), abs(down))
+        angle = math.degrees(math.atan2(down / biggest, across / biggest)) % 360
     return angle if angle < 360 else 0.0  # a tiny negative angle would round up to 360
 
 

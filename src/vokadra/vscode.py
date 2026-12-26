@@ -74,7 +74,8 @@ def uninstall(code):
 
 def _run(code, *arguments):
     try:
-        done = subprocess.run([str(code), *arguments], stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+        done = subprocess.run([str(code), *arguments], stdin=subprocess.DEVNULL, capture_output=True, timeout=120,
+                                check=False)
     except (OSError, subprocess.TimeoutExpired):
         return False
     return done.returncode == 0
