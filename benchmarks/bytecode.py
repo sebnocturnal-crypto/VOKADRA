@@ -12,6 +12,7 @@ messages, so they show the best a VM could do here.
 
 import time
 
+
 def stack_vm(code, constants, functions, size):
     stack, frame, calls, position = [], [None] * size, [], 0
     push, pop = stack.append, stack.pop
@@ -66,21 +67,7 @@ def register_vm(code, functions, frame, extra=False):
         position += 1
         if extra:
             # Half of the other instructions are checked first, as they would be on average.
-            if op == 100: pass
-            elif op == 101: pass
-            elif op == 102: pass
-            elif op == 103: pass
-            elif op == 104: pass
-            elif op == 105: pass
-            elif op == 106: pass
-            elif op == 107: pass
-            elif op == 108: pass
-            elif op == 109: pass
-            elif op == 110: pass
-            elif op == 111: pass
-            elif op == 112: pass
-            elif op == 113: pass
-            elif op == 114: pass
+            if op == 100 or op == 101 or op == 102 or op == 103 or op == 104 or op == 105 or op == 106 or op == 107 or op == 108 or op == 109 or op == 110 or op == 111 or op == 112 or op == 113 or op == 114: pass
         if op == 0:  # jump unless variable < number
             x = frame[a]
             if not (type(x) is int or type(x) is float):
