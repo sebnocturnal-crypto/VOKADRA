@@ -6,6 +6,7 @@ anywhere in their block; variables only after their declaration has run.
 
 import difflib
 from dataclasses import dataclass
+from typing import ClassVar
 
 from . import ast_nodes as ast
 from .environment import FIRST_SLOT
@@ -482,7 +483,7 @@ class Resolver:
     def _expression_stmt(self, node):
         self._visit(node.expression)
 
-    _VISIT = {
+    _VISIT: ClassVar[dict] = {
         ast.Literal: _literal,
         ast.Identifier: _resolve_name,
         ast.Unary: _unary,

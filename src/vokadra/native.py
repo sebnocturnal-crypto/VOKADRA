@@ -14,7 +14,7 @@ core = None
 if not os.environ.get("VOKADRA_PLAIN"):
     try:
         from . import _core
-        if _core.VERSION == __version__:  # and not one left over from another version
+        if __version__ == _core.VERSION:  # and not one left over from another version
             core = _core
     except ImportError:  # also when Windows is not allowed to load it
         pass
@@ -35,7 +35,7 @@ def run_deeper(body, frame):
         nonlocal result, problem
         try:
             result = core.run_with_stack(body, frame, DEEP_STACK - SPARE)
-        except BaseException as error:
+        except BaseException as error:  # noqa: BLE001 - carried back and re-raised on the main thread
             problem = error
         done.set()
 

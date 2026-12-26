@@ -10,6 +10,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+from collections import deque
 from pathlib import Path
 
 from .values import Builtin, Function, OperationError, need, to_source
@@ -50,18 +52,30 @@ def start_teacher(folder):
     """Start teacher.py. Its files are kept out of sight of VOKADRA's own, and the other way around (-P)."""
     # Quieter than the window it may be running next to, and without a terminal of its own.
     flags = subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    return subprocess.Popen(
+    process = subprocess.Popen(
         [sys.executable, "-P", str(Path(__file__).with_name("teacher.py")), str(folder / "model")],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         encoding="utf-8", env=tools_environment(folder), creationflags=flags)
+    # Keep its last complaints, instead of throwing them away: if it stops suddenly,
+    # they are usually the only clue to why. Reading them as they come also stops a
+    # full pipe from blocking the teacher.
+    process.stderr_lines = deque(maxlen=20)
+
+    def drain():
+        for line in process.stderr:
+            process.stderr_lines.append(" ".join(line.split()))
+
+    threading.Thread(target=drain, daemon=True).start()
+    return process
 
 
 def end(process):
     process.kill()
     process.wait()
     process.stdout.close()
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError, AttributeError):
         process.stdin.close()
+    # stderr is left open: closing it would interrupt the thread remembering its last lines.
 
 
 class Teacher:
@@ -84,6 +98,11 @@ class Teacher:
             if type(show) is Function and show.arity != 1:
                 raise OperationError(f"teach() needs a function with 1 parameter, but {show.name}() has {show.arity}.",
                                      "It is given how far the lesson is, from 0 to 100.")
+            if type(show) is Builtin and not show.min_args <= 1 <= (show.max_args if show.max_args is not None else 1):
+                raise OperationError(f"teach() needs a function with 1 parameter, but {show.name}() takes "
+                                     f"{show.min_args if show.min_args == show.max_args else 'a different number of'} "
+                                     f"argument{'s' if show.min_args != 1 else ''}.",
+                                     "It is given how far the lesson is, from 0 to 100.", "VKR005")
         lesson = hashlib.sha256(json.dumps([VERSION, MODEL, pairs]).encode()).hexdigest()
         if path.exists():
             about = read_about(path)
@@ -185,8 +204,10 @@ def exchange(process, request):
             yield reply
     except (OSError, ValueError):  # it has ended
         pass
-    raise _problem("The taught AI stopped unexpectedly.",
-                   "The PC may be short of memory. Close other programs, then try again.")
+    last_words = getattr(process, "stderr_lines", None)
+    hint = ("It said: " + " ".join(last_words)[-300:]) if last_words else \
+        "The PC may be short of memory. Close other programs, then try again."
+    raise _problem("The taught AI stopped unexpectedly.", hint)
 
 
 def read_about(path):

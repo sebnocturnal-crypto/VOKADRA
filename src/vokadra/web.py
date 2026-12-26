@@ -30,6 +30,8 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
         following = super().redirect_request(request, response, code, message, headers, address)
         if following:
             _check_address(following.full_url)
+            if _site(request.full_url)[0] == "https" and _site(following.full_url)[0] != "https":
+                return None  # never follow a secure address down to plain http: urllib reports the redirect instead
             if _site(following.full_url) != _site(request.full_url):
                 following.headers = {name: value for name, value in following.headers.items()
                                      if name in ("User-agent", "Range")}
@@ -79,7 +81,7 @@ class Web:
         address = _tidy(address)
         _check_address(address)
         if self._opener is None:
-            self._opener = urllib.request.build_opener(_Redirects, urllib.request.HTTPSHandler(context=_security()))
+            self._opener = _opener()
         site = urllib.parse.urlsplit(address).hostname
         try:
             request = urllib.request.Request(
@@ -107,7 +109,7 @@ class Web:
                         return
                     results.put((piece, None, False))
                 results.put((None, None, True))
-            except BaseException as error:
+            except BaseException as error:  # noqa: BLE001 - carried back and re-raised for the program
                 results.put((None, error, True))
 
         threading.Thread(target=run, daemon=True).start()
@@ -212,11 +214,28 @@ def _security():
 def _check_address(address):
     try:
         parts = urllib.parse.urlsplit(address)
-        valid = parts.scheme in ("http", "https") and parts.hostname and (parts.port or True)
+        port = parts.port  # reading .port raises ValueError for a port that is not a number, or out of range
     except ValueError:
-        valid = False
+        port, valid = None, False
+    else:
+        valid = parts.scheme in ("http", "https") and bool(parts.hostname) and (port is None or 1 <= port <= 65535)
     if not valid:
         raise OperationError(f"{to_source(address[:200])} is not a web address.", ADDRESS_HINT)
+
+
+def _opener():
+    # Only http and https are allowed, so FileHandler, FTPHandler and DataHandler are left out:
+    # that way a redirect, or the URL opener, cannot turn into a local file read. The handlers are
+    # added one by one (rather than taking build_opener's defaults and removing theirs afterwards,
+    # which would leave the file handler registered for the "file" scheme).
+    opener = urllib.request.OpenerDirector()
+    for handler in (urllib.request.ProxyHandler(), urllib.request.HTTPHandler(),
+                    urllib.request.HTTPSHandler(context=_security()), _Redirects(),
+                    urllib.request.HTTPErrorProcessor(), urllib.request.HTTPBasicAuthHandler(),
+                    urllib.request.HTTPDigestAuthHandler(), urllib.request.HTTPCookieProcessor(),
+                    urllib.request.HTTPDefaultErrorHandler(), urllib.request.UnknownHandler()):
+        opener.add_handler(handler)
+    return opener
 
 
 def _site(address):

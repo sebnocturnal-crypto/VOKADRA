@@ -4,11 +4,20 @@ Each function here prepares one kind of node, like the function with the same na
 Interpreter, but returns an object from core/_core.pyx instead of a Python function.
 """
 
-from . import ast_nodes as ast, builtins
+from . import ast_nodes as ast
+from . import builtins
 from .environment import FIRST_SLOT, UNSET
 from .errors import VokadraRuntimeError
 from .interpreter import (
-    Interpreter, _call_builtin, _enter, _guard, _located, _wrong_count, not_boolean, out_of_room, what_caught,
+    Interpreter,
+    _call_builtin,
+    _enter,
+    _guard,
+    _located,
+    _wrong_count,
+    not_boolean,
+    out_of_room,
+    what_caught,
 )
 from .native import core, run_deeper
 from .operations import ARITHMETIC, checked, unset

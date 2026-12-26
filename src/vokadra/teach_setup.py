@@ -93,7 +93,7 @@ def _get_tools(folder):
     temporary.mkdir(exist_ok=True)
     places = dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(temporary))
     try:
-        result = subprocess.run(command, env={**os.environ, **places})
+        result = subprocess.run(command, env={**os.environ, **places}, check=False)
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
     if result.returncode:
@@ -115,8 +115,16 @@ def _add_windows_parts(folder):
 
 
 def _model_is_complete(folder):
-    return all((folder / name).is_file() and (folder / name).stat().st_size == size
-               for name, (size, _) in MODEL_FILES.items())
+    return all(_right_file(folder / name, size, wanted) for name, (size, wanted) in MODEL_FILES.items())
+
+
+def _right_file(path, size, wanted):
+    # Size alone is not enough: a file of the right size with wrong contents would be
+    # trusted, and then fail inside the teacher with a confusing message.
+    if not path.is_file() or path.stat().st_size != size:
+        return False
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest() == wanted
 
 
 def _get_model(folder):
@@ -126,7 +134,7 @@ def _get_model(folder):
     before = 0
     for name, (size, wanted) in MODEL_FILES.items():
         path = folder / name
-        if not (path.is_file() and path.stat().st_size == size):
+        if not _right_file(path, size, wanted):
             _get_file(web, MODEL_ADDRESS + name, path, size, wanted,
                       lambda have, before=before: print(f"\r  {100 * (before + have) // total}%", end="", flush=True))
         before += size
@@ -194,7 +202,7 @@ def _try(folder):
 
 def _why_it_failed(folder):
     """What Python says if PyTorch does not even start, or None."""
-    test = subprocess.run([sys.executable, "-P", "-c", "import torch, tokenizers, safetensors.torch"],
+    test = subprocess.run([sys.executable, "-P", "-c", "import torch, tokenizers, safetensors.torch"], check=False,
                           env=tools_environment(folder), capture_output=True, encoding="utf-8", errors="replace")
     if not test.returncode:
         return None

@@ -119,7 +119,7 @@ def name_terminal(title):
 
 
 # Keys on the number pad, by SDL scancode.
-KEYPAD = dict(zip(range(84, 88), "/*-+")) | dict(zip(range(89, 100), "1234567890."))
+KEYPAD = dict(zip(range(84, 88), "/*-+", strict=True)) | dict(zip(range(89, 100), "1234567890.", strict=True))
 SHIFT, CONTROL, LEFT_ALT, RIGHT_ALT, WINDOWS, NUM_LOCK, CAPS_LOCK = 0x3, 0xC0, 0x100, 0x200, 0xC00, 0x1000, 0x2000
 
 

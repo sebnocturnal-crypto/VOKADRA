@@ -9,6 +9,7 @@ import functools
 import math
 import os
 import re
+import struct
 import time
 from array import array
 
@@ -37,9 +38,12 @@ KEYS = dict.fromkeys([*SPECIAL_KEYS, *"abcdefghijklmnopqrstuvwxyz0123456789"])
 # Anything beyond these is far off any screen, so drawing it at the limit looks the same.
 MAX_COORDINATE = 100_000
 MAX_WINDOW = 10_000
+MAX_WINDOW_PIXELS = 16_000_000  # a 10,000 by 10,000 window would need about 400 MB just for its surface
 MAX_TEXT_SIZE = 500
 MAX_TEXT_PIXELS = 4_000_000  # drawing more at once can exhaust memory
 MAX_IMAGE_PIXELS = 25_000_000
+MAX_IMAGE_FILE = 25_000_000  # bytes, before decoding: a compressed file can expand a long way
+MAX_SOUND_FILE = 10_000_000  # bytes: sounds are decoded whole into memory, unlike music, which streams
 
 BUTTONS = {1: "left", 2: "middle", 3: "right"}
 
@@ -144,6 +148,8 @@ class Graphics:
         need("window", title, str)
         if not (1 <= width <= MAX_WINDOW and 1 <= height <= MAX_WINDOW):
             raise OperationError(f"window() needs a width and height from 1 to {MAX_WINDOW}.")
+        if width * height > MAX_WINDOW_PIXELS:
+            raise OperationError(f"window() cannot be bigger than {MAX_WINDOW_PIXELS} pixels in total.", code="VKR019")
         if not self.allowed:
             raise OperationError("A window cannot be opened from the interactive shell.",
                                  "Save the program in a file and use: vokadra run file.vkd", "VKR015")
@@ -306,7 +312,7 @@ class Graphics:
         pygame = self.pygame
         if event.type == pygame.TEXTINPUT:
             typed.extend(event.text)
-        elif event.type == pygame.WINDOWFOCUSLOST or event.type == pygame.KEYUP and event.key == pygame.K_BACKSPACE:
+        elif event.type == pygame.WINDOWFOCUSLOST or (event.type == pygame.KEYUP and event.key == pygame.K_BACKSPACE):
             self.deleting = False
         elif event.type != pygame.KEYDOWN:
             return
@@ -491,11 +497,19 @@ class Graphics:
     def _load_image(self, file):
         path = self.files.find("image", file)
         try:
+            # Check the size before decoding: a tiny file can claim enormous dimensions and
+            # expand to gigabytes while it is read (a "decompression bomb"). The header of the
+            # usual formats says the size up front; the check after loading is a backstop.
+            declared = _declared_image_size(path)
+            if path.stat().st_size > MAX_IMAGE_FILE or (declared and declared[0] * declared[1] > MAX_IMAGE_PIXELS):
+                raise OperationError(f"{to_source(file)} is too big.", "Shrink it in an image editor first.", "VKR019")
             picture = self.pygame.image.load(path)
             if picture.get_width() * picture.get_height() > MAX_IMAGE_PIXELS:
                 raise OperationError(f"{to_source(file)} is too big.", "Shrink it in an image editor first.", "VKR019")
             see_through = picture.get_flags() & self.pygame.SRCALPHA or picture.get_colorkey() is not None
             picture = picture.convert_alpha() if see_through else picture.convert()
+        except OperationError:
+            raise
         except (self.pygame.error, OSError):
             raise OperationError(f"{to_source(file)} is not an image VOKADRA can read.",
                                  "Use a PNG or JPG file.", "VKR019") from None
@@ -566,6 +580,12 @@ class Graphics:
                 channel.set_volume(volume)
 
     def _load_sound(self, path, file):
+        try:
+            too_big = path.stat().st_size > MAX_SOUND_FILE
+        except OSError:
+            too_big = False
+        if too_big:
+            raise OperationError(f"{to_source(file)} is too big.", "Use a shorter sound first.", "VKR019")
         try:
             sound = self.pygame.mixer.Sound(path)
         except (self.pygame.error, OSError):
@@ -675,7 +695,7 @@ def _pixels(function, value, limit=MAX_COORDINATE):
     if type(value) is float and -limit <= value <= limit:
         return round(value)
     need(function, value, int, float)
-    if value != value:
+    if type(value) is float and math.isnan(value):
         raise OperationError(f"{function}() was given nan, which is not a usable number.")
     return round(max(-limit, min(limit, value)))
 
@@ -722,6 +742,74 @@ def _check_volume(function, volume):
 
 def _not_a_sound(file):
     return OperationError(f"{to_source(file)} is not a sound VOKADRA can read.", "Use a WAV, OGG or MP3 file.", "VKR019")
+
+
+def _declared_image_size(path):
+    """The (width, height) a PNG, JPEG, GIF, BMP or WebP header claims, or None if it cannot be told.
+
+    This reads only the header, so a file that claims to be enormous is refused before
+    anything tries to decode it. Anything unrecognized returns None and the size is
+    checked after loading instead, as before.
+    """
+    try:
+        with open(path, "rb") as file:
+            head = file.read(30)
+            if head.startswith(b"\x89PNG\r\n\x1a\n") and len(head) >= 24:
+                return struct.unpack(">II", head[16:24])
+            if head[:6] in (b"GIF87a", b"GIF89a") and len(head) >= 10:
+                return struct.unpack("<HH", head[6:10])
+            if head.startswith(b"BM") and len(head) >= 26:
+                width, height = struct.unpack("<ii", head[18:26])
+                return width, abs(height)
+            if head[:4] == b"RIFF" and head[8:12] == b"WEBP" and len(head) >= 30:
+                width, height = _webp_size(head)
+                if width and height:
+                    return width, height
+            if head.startswith(b"\xff\xd8"):
+                return _jpeg_size(file)
+    except (OSError, struct.error, ValueError):
+        return None
+    return None
+
+
+def _webp_size(head):
+    kind = head[12:16]
+    if kind == b"VP8X":  # width and height are stored less one, in 24 bits each
+        return int.from_bytes(head[24:27], "little") + 1, int.from_bytes(head[27:30], "little") + 1
+    if kind == b"VP8 " and head[23:26] == b"\x9d\x01\x2a":  # the top two bits of each size are a scaling factor
+        return struct.unpack("<H", head[26:28])[0] & 0x3FFF, struct.unpack("<H", head[28:30])[0] & 0x3FFF
+    if kind == b"VP8L" and head[20] == 0x2F:  # 14 bits for each size, less one
+        sizes = int.from_bytes(head[21:25], "little")
+        return (sizes & 0x3FFF) + 1, ((sizes >> 14) & 0x3FFF) + 1
+    return None, None
+
+
+def _jpeg_size(file):
+    """Walk the JPEG markers to the first frame header, which states the size."""
+    file.seek(2)  # past the start marker, already seen
+    while True:
+        if file.read(1) != b"\xff":
+            return None
+        marker = file.read(1)
+        while marker == b"\xff":  # padding between the marker prefix and the marker itself
+            marker = file.read(1)
+        if not marker:
+            return None
+        code = marker[0]
+        if code == 0xD9 or code == 0xDA:  # the end, or the compressed data itself: no frame header was found
+            return None
+        if code == 0x01 or 0xD0 <= code <= 0xD8:  # markers with no length or payload
+            continue
+        length = int.from_bytes(file.read(2), "big")
+        if length < 2:
+            return None
+        if code in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            size = file.read(5)  # sample precision, then height and width
+            if len(size) < 5:
+                return None
+            height, width = struct.unpack(">HH", size[1:5])
+            return width, height
+        file.seek(length - 2, os.SEEK_CUR)
 
 
 def _suggest(name, known):

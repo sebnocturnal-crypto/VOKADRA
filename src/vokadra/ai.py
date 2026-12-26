@@ -12,10 +12,11 @@ import sys
 from pathlib import Path
 
 from .teach import ENDING
-from .values import Builtin, Function, OperationError, need, type_name
+from .values import Builtin, Function, OperationError, need
 from .web import ServerRefused, error_text, explain, read_text
 
 TIMEOUT = 300  # seconds of silence before giving up. A model on a home computer can be slow to start.
+MAX_REPLY = 1_000_000  # characters: a streamed answer is built up in memory, so it needs a limit of its own
 
 SETUP_HINT = "Run this in your terminal: vokadra ai"
 
@@ -52,6 +53,11 @@ class AI:
         if type(show) is Function and show.arity != 1:
             raise OperationError(f"ask() needs a function with 1 parameter, but {show.name}() has {show.arity}.",
                                  "It is given each piece of the answer as it arrives.")
+        if type(show) is Builtin and not show.min_args <= 1 <= (show.max_args if show.max_args is not None else 1):
+            raise OperationError(f"ask() needs a function with 1 parameter, but {show.name}() takes "
+                                 f"{show.min_args if show.min_args == show.max_args else 'a different number of'} "
+                                 f"argument{'s' if show.min_args != 1 else ''}.",
+                                 "It is given each piece of the answer as it arrives.", "VKR005")
 
         messages = _messages(chat)
         messages.append({"role": "user", "content": message})
@@ -98,11 +104,17 @@ def stream_reply(web, settings, messages, model):
     body = json.dumps({"model": model, "messages": messages, "stream": True})
     with _open(web, settings, "/chat/completions", "POST", body) as response:
         if "event-stream" not in response.headers.get("Content-Type", ""):
-            yield _piece(settings, _json(read_text(response)), "message")[0]
+            piece = _piece(settings, _json(read_text(response)), "message")[0]
+            if len(piece) > MAX_REPLY:
+                raise _too_long()
+            yield piece
             return
         finished = False
+        total = 0
         try:
             for line in response:
+                if len(line) > MAX_REPLY:  # one endless line is checked before it is decoded and kept
+                    raise _too_long()
                 line = line.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
                     continue
@@ -111,6 +123,9 @@ def stream_reply(web, settings, messages, model):
                     return
                 piece, last = _piece(settings, _json(data), "delta")
                 finished = finished or last
+                total += len(piece)
+                if total > MAX_REPLY:
+                    raise _too_long()
                 if piece:
                     yield piece
         except (OSError, http.client.HTTPException) as error:
@@ -182,6 +197,11 @@ def _unexpected():
 
 def _problem(message, hint=None):
     return OperationError(message, hint, "VKR017")
+
+
+def _too_long():
+    return _problem("The AI's answer was too long.",
+                    f"Answers are limited to {MAX_REPLY} characters. Try asking for something shorter.")
 
 
 # Settings

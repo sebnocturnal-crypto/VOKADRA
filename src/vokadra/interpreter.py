@@ -11,17 +11,37 @@ both behave the same.
 """
 
 from contextlib import contextmanager
+from typing import ClassVar
 
 from . import ast_nodes as ast
 from .environment import FIRST_SLOT, UNSET
 from .errors import VokadraRuntimeError
 from .folding import fold
 from .operations import (
-    ARITHMETIC, checked, quick, quick_change, quick_change_by_number, quick_with_number, too_large, unset,
+    ARITHMETIC,
+    checked,
+    quick,
+    quick_change,
+    quick_change_by_number,
+    quick_with_number,
+    too_large,
+    unset,
 )
 from .values import (
-    NUMBERS, Builtin, Class, Function, Object, OperationError, bind, equal, get_item, get_member, items_of, set_item,
-    set_member, type_name,
+    NUMBERS,
+    Builtin,
+    Class,
+    Function,
+    Object,
+    OperationError,
+    bind,
+    equal,
+    get_item,
+    get_member,
+    items_of,
+    set_item,
+    set_member,
+    type_name,
 )
 
 MAX_CALL_DEPTH = 5000
@@ -70,7 +90,17 @@ class Interpreter:
     def call(self, function, values):
         """Call any function on VOKADRA's own behalf, such as one given to a built-in."""
         if type(function) is Builtin:
+            # Built-ins given as callbacks (ask(), teach()) are checked by those functions, but
+            # never let a wrong count escape as a bare Python TypeError from inside the host.
+            low, high = function.min_args, function.max_args
+            if not low <= len(values) <= (high if high is not None else len(values)):
+                expected = str(low) if low == high else f"{low} to {high}" if high is not None else f"at least {low}"
+                raise OperationError(f"{function.name}() takes {expected} argument{'s' if expected != '1' else ''}, "
+                                     f"but got {len(values)}.", code="VKR005")
             return function.call(*values)
+        if type(function) is Function and len(values) != function.arity:
+            raise OperationError(f"{function.name}() takes {function.arity} argument{'s' if function.arity != 1 else ''}, "
+                                 f"but got {len(values)}.", code="VKR005")
         try:
             result = function.body([function.frame, 1, *values, *function.padding])
         except VokadraRuntimeError as error:
@@ -686,7 +716,7 @@ class Interpreter:
         return VokadraRuntimeError("VKR004", f"Only functions and classes can be called, and this is {type_name(value)}.",
                                    node.span, hint)
 
-    _PREPARE = {
+    _PREPARE: ClassVar[dict] = {
         ast.Block: "_block",
         ast.Import: "_nothing",
         ast.VariableDecl: "_variable_decl",

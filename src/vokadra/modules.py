@@ -9,8 +9,8 @@ import difflib
 import os
 from dataclasses import dataclass
 
-from .errors import ImportFailure, LexError, Source, Span
 from .compiled import make_interpreter
+from .errors import ImportFailure, LexError, Source, Span
 from .resolver import Resolver
 
 
@@ -86,7 +86,7 @@ class Loader:
 
     def run(self):
         """Run the files that have not run yet."""
-        for name, module in list(self.modules.items()):
+        for _name, module in list(self.modules.items()):
             if not module.has_run:
                 try:
                     module.interpreter.run(module.program)
