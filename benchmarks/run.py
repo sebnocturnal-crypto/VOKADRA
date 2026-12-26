@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from vokadra.session import Session  # noqa: E402
+from vokadra.session import Session
 
 times = int(sys.argv[1]) if len(sys.argv) > 1 else 5
 for path in sorted(Path(__file__).parent.glob("*.vkd")):
