@@ -136,7 +136,7 @@ def interrupt(value=True):
 cdef int pause() except -1:
     global _until_pause, _interrupted
     _until_pause = 5000
-    PyErr_CheckSignals()  # this also lets Python clean up objects that refer to each other
+return -1 if PyErr_CheckSignals() < 0 else 0  # this also lets Python clean up objects that refer to each other
     with nogil:
         pass
     if _interrupted:
