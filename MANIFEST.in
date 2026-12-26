@@ -1,0 +1,18 @@
+# What belongs in the source distribution, beyond the package itself.
+# Without this, `python -m build` left out the Cython core, the docs,
+# the examples and the tests, so the sdist could neither be rebuilt
+# with the compiled core nor tested.
+include LICENSE README.md vokadra-logo.png
+include *.bat
+# Every compiled core ships in the sdist, not just this computer's: an sdist built
+# on one platform would otherwise lose the others' binaries from the wheel made from it.
+include src/vokadra/_core.*
+graft core
+graft docs
+graft examples
+graft tests
+graft benchmarks
+# (not *.py[cod]: that would also exclude the Windows .pyd cores)
+global-exclude *.pyc
+global-exclude *.pyo
+global-exclude __pycache__

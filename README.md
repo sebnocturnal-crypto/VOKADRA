@@ -71,6 +71,10 @@ Near Python speed on everyday work — and none of the other languages can `teac
 
 **From source:** Python 3.11+; see the language spec in `docs/LANGUAGE_SPEC.md`.
 
+## Developing
+
+From a fresh clone: `python -m pip install pygame-ce truststore pytest`, then `python -m pytest` (no need to install VOKADRA itself first). The suite runs against both interpreters: set `VOKADRA_PLAIN=1` to test the plain-Python interpreter instead of the compiled core in `core/` (rebuild that with `python core/build.py`). Lint with `python -m ruff check src tests core benchmarks`. GitHub Actions runs the same checks on every push.
+
 ## About
 
 VOKADRA was built by Sebastian (SebNocturnal) — thirteen releases in about thirty-six hours, December 2026. No degree. Just releases.
