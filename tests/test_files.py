@@ -9,11 +9,11 @@ from pathlib import Path
 from unittest import mock
 from xml.etree import ElementTree
 
+from helpers import FolderTestCase, codes, output_of, play, run
+
 from vokadra import __version__, vscode, windows
 from vokadra.session import Session
 from vokadra.tokens import KEYWORDS
-
-from helpers import FolderTestCase, codes, output_of, play, run
 
 
 class FileTests(FolderTestCase):
@@ -51,7 +51,7 @@ class FileTests(FolderTestCase):
             try { save("a", [echo]) } catch e { echo(e.message) }
             echo(load("a"))
         """), "save() cannot store a function.\n1\n")
-        with mock.patch("pathlib.Path.write_bytes", side_effect=OSError(28, "No space left")):
+        with mock.patch("os.fsync", side_effect=OSError(28, "No space left")):
             self.assertEqual(codes('save("a", 2)', self.folder), ["VKR019"])
         self.assertEqual(self.output_of('echo(load("a"))'), "1\n")
 
@@ -74,6 +74,34 @@ class FileTests(FolderTestCase):
         }.items():
             with self.subTest(source=source):
                 self.assertEqual(codes(source, self.folder), [code])
+
+    def test_files_stay_in_the_folder(self):
+        program = self.folder / "program"
+        program.mkdir()
+        secret = self.folder / "secret.txt"
+        secret.write_text("secret")
+        absolute = secret.as_posix()
+        for source in (
+            'read_file("../secret.txt")', f'read_file("{absolute}")', 'write_file("../evil.txt", "x")',
+            'append_file("../evil.txt", "x")', 'save("../evil.save", 1)', 'load("../secret.txt", 1)',
+            'file_exists("../secret.txt")', f'write_file("{absolute}", "x")',
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(codes(source, program), ["VKR019"])
+        self.assertFalse((self.folder / "evil.txt").exists())
+        self.assertEqual(secret.read_text(), "secret")
+        # ".." that stays inside the folder is fine.
+        self.assertEqual(output_of('write_file("sub/../ok.txt", "x")\necho(read_file("ok.txt"))', folder=program), "x\n")
+        # A symbolic link inside the folder that points outside it is not followed.
+        try:
+            (program / "link.txt").symlink_to(secret)
+        except OSError:
+            self.skipTest("symbolic links are not available here")
+        self.assertEqual(codes('read_file("link.txt")', program), ["VKR019"])
+        # load() with a default still rejects a folder, but gives the default for a missing file.
+        (program / "folder").mkdir()
+        self.assertEqual(codes('load("folder", 1)', program), ["VKR019"])
+        self.assertEqual(output_of('echo(load("missing", 42))', folder=program), "42\n")
 
     def test_suggestion(self):
         (self.folder / "scores.txt").write_text("1")

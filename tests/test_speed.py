@@ -3,6 +3,7 @@
 import unittest
 
 from helpers import codes, output_of, run
+
 from vokadra import ast_nodes as ast
 from vokadra.folding import fold
 from vokadra.session import Session

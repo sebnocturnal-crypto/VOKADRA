@@ -10,12 +10,13 @@ import unittest
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
+
+from helpers import FolderTestCase, play
 
 from vokadra import teach, teach_setup
 from vokadra.session import Session
-
-from helpers import FolderTestCase, play
 
 EXAMPLES = '[["a", "1"], ["b", "2"], ["c", "3"], ["d", "4"], ["e", "5"]]'
 TEACH = f'teach("bot.brain", {EXAMPLES})\n'
@@ -72,12 +73,12 @@ class TeachTests(FolderTestCase):
             let last = -1
             let busy = ""
             fn show(n) {{ last = n }}
-            fn update() {{ if last < 0 {{ teach("{(self.folder / "bot.brain").as_posix()}", {EXAMPLES}, show) }} }}
+            fn update() {{ if last < 0 {{ teach("bot.brain", {EXAMPLES}, show) }} }}
             fn draw() {{
                 if last == -1 {{
-                    try {{ teach("{(self.folder / "other.brain").as_posix()}", {EXAMPLES}) }} catch e {{ busy = e.message }}
+                    try {{ teach("other.brain", {EXAMPLES}) }} catch e {{ busy = e.message }}
                 }}
-            }}''', {}, frames=3)
+            }}''', {}, frames=3, folder=self.folder)
         self.assertEqual((game.errors, game.value("last")), ([], 100))
         self.assertIn("busy", game.value("busy"))
 
@@ -89,6 +90,13 @@ class TeachTests(FolderTestCase):
             with self.subTest(examples=examples):
                 self.assertIn(message, self.error(f'teach("bot.brain", {examples})').message)
         self.assertIn("1 parameter", self.error(f'fn f() {{}}\nteach("bot.brain", {EXAMPLES}, f)').message)
+        self.assertFalse(self.started.called)
+
+    def test_callback_builtin_needs_one_parameter(self):
+        # A built-in given as the progress callback is checked too, instead of
+        # crashing inside the host when it is called with one argument.
+        error = self.error(f'teach("bot.brain", {EXAMPLES}, push)')
+        self.assertEqual(error.code, "VKR005")
         self.assertFalse(self.started.called)
 
     def test_names(self):
@@ -134,7 +142,7 @@ DATA = bytes(range(256)) * 4000
 
 class Handler(BaseHTTPRequestHandler):
     drops = 0
-    ranges = []
+    ranges: ClassVar[list] = []
 
     def do_GET(self):
         wanted = self.headers.get("Range")

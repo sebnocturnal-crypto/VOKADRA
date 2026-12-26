@@ -325,6 +325,13 @@ class AngleTests(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertEqual(output_of(f"echo({source})"), value + "\n")
 
+    def test_huge_integers(self):
+        # sin/cos/angle_to reduce integers exactly before turning them into floats,
+        # so size alone is not an error (10^400 degrees is 280 degrees).
+        huge = "1" + "0" * 400
+        self.assertEqual(output_of(f"echo(sin({huge}), cos({huge}), angle_to(0, 0, {huge}, 1))"),
+                         "-0.984807753012208 0.17364817766693 0.0\n")
+
     def test_errors(self):
         for source in ('sin("a")', "cos(1e308 * 10)", "angle_to(0, 0, 0, null)", "distance(true, 0, 0, 0)"):
             with self.subTest(source=source):

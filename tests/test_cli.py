@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -6,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from vokadra import __version__
 from vokadra.native import core
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -13,7 +15,7 @@ EXAMPLES = Path(__file__).parent.parent / "examples"
 
 def vokadra(*args, stdin=""):
     return subprocess.run([sys.executable, "-m", "vokadra", *map(str, args)], input=stdin,
-                          capture_output=True, encoding="utf-8", timeout=60,
+                          capture_output=True, encoding="utf-8", timeout=60, check=False,
                           env={**os.environ, "PYTHONIOENCODING": "utf-8"})
 
 
@@ -87,7 +89,12 @@ Execution terminated.
                 self.assertEqual("Extract All" in result.stderr, advice, (name, source))
 
     def test_version(self):
-        self.assertEqual(vokadra("version").stdout, f"VOKADRA 0.10.0 ({'compiled core' if core else 'plain Python'})\n")
+        self.assertEqual(vokadra("version").stdout, f"VOKADRA {__version__} ({'compiled core' if core else 'plain Python'})\n")
+
+    def test_extension_version_matches(self):
+        # The VS Code extension has its own package.json, kept honest by this test.
+        package = Path(__file__).parent.parent / "src" / "vokadra" / "vscode_extension" / "package.json"
+        self.assertEqual(json.loads(package.read_text(encoding="utf-8"))["version"], __version__)
 
     def test_missing_file(self):
         result = vokadra("run", self.folder / "nope.vkd")

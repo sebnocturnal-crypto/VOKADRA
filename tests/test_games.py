@@ -7,11 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from vokadra.graphics import _Cache
+from helpers import FolderTestCase, codes, output_of, play, pygame, run
+
+from vokadra.graphics import _Cache, _declared_image_size
 from vokadra.session import Session
 from vokadra.windows import Keyboard
-
-from helpers import FolderTestCase, codes, output_of, play, pygame, run
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 WINDOW = "window(100, 80)\n"
@@ -50,7 +50,7 @@ class WindowTests(unittest.TestCase):
             'key_down("a")': "VKR015",
             "beep(440, 1)": "VKR015",
             WINDOW + WINDOW: "VKR015",
-            "window(0, 10)": "VKR006",
+            "window(0, 10)": "VKR006", "window(5000, 5000)": "VKR019",  # 25 million pixels is more than the limit
             "window(10.5, 10)": "VKR006",
             "window(10, 10, 5)": "VKR006",
             WINDOW + 'circle(1, 1, 1, "rad")': "VKR006",
@@ -176,6 +176,25 @@ class ImageTests(FolderTestCase):
         self.assertEqual(error.hint, 'Did you mean "half.png"?')
         self.assertEqual(codes('image("half.png", 0, 0)', self.folder), ["VKR015"])
 
+    def test_a_picture_that_claims_to_be_huge_is_refused_before_reading(self):
+        header = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + (100_000).to_bytes(4, "big") * 2
+                  + b"\x08\x06\x00\x00\x00\x00\x00\x00\x00")
+        (self.folder / "huge.png").write_bytes(header)
+        error = run(WINDOW + 'image("huge.png", 0, 0)', folder=self.folder)[1][0]
+        self.assertEqual((error.code, "too big" in error.message), ("VKR019", True))
+
+    def test_sizes_read_from_headers(self):
+        self.assertEqual(_declared_image_size(self.folder / "half.png"), (4, 2))
+        jpeg = b"\xff\xd8\xff\xc0\x00\x11\x08" + (480).to_bytes(2, "big") + (640).to_bytes(2, "big") + b"\x03" + b"\x00" * 9
+        (self.folder / "fake.jpg").write_bytes(jpeg)
+        self.assertEqual(_declared_image_size(self.folder / "fake.jpg"), (640, 480))
+        webp = (b"RIFF\x16\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x00\x00\x00\x00"
+                + (639).to_bytes(3, "little") + (479).to_bytes(3, "little"))
+        (self.folder / "fake.webp").write_bytes(webp)
+        self.assertEqual(_declared_image_size(self.folder / "fake.webp"), (640, 480))
+        (self.folder / "mystery.bin").write_bytes(b"not a picture header")
+        self.assertIsNone(_declared_image_size(self.folder / "mystery.bin"))
+
     def picture(self, *points):
         """The pixels of one frame that shows the drawing in self.source."""
         found = []
@@ -194,7 +213,7 @@ class ImageTests(FolderTestCase):
                 points = [left, right, up, down] if red in (left, right) else [up, down] if red in (up, down) else [red]
                 expected = [RED2 if p == red or (red in (left, right) and p in (up, down)) else BLACK for p in points]
                 got = self.picture(*points)
-                for point, want, have in zip(points, expected, got):
+                for point, want, have in zip(points, expected, got, strict=True):
                     if point not in (up, down) or red in (up, down):  # those are on the line between the halves
                         self.assertEqual(have, want, point)
 
@@ -405,9 +424,11 @@ class SoundFileTests(FolderTestCase):
 
     def test_errors(self):
         (self.folder / "fake.wav").write_text("not a sound")
+        with open(self.folder / "big.wav", "wb") as big:
+            big.truncate(10_000_001)  # over the limit for a sound, which is decoded whole
         for source, code in {
             'play_sound("nope.wav")': "VKR019", 'play_sound("fake.wav")': "VKR019", 'play_music("fake.wav")': "VKR019",
-            'play_sound("fake.wav", 2)': "VKR006", "play_music(1)": "VKR006",
+            'play_sound("fake.wav", 2)': "VKR006", "play_music(1)": "VKR006", 'play_sound("big.wav")': "VKR019",
         }.items():
             with self.subTest(source=source):
                 self.assertEqual(codes(WINDOW + source, self.folder), [code])
