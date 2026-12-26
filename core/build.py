@@ -46,7 +46,7 @@ def main(arguments):
     compiler = shlex.split(sysconfig.get_config_var("CC") or "cc")
     if not shutil.which(compiler[0]):
         compiler = ZIG
-    compile_with(compiler, common, ["-fPIC", f"-I{sysconfig.get_path('include')}", "-o", str(target)])
+    compile_with(compiler, common, ["-fPIC", *(["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []), f"-I{sysconfig.get_path('include')}", "-o", str(target)])
 
 
 def fingerprint():
