@@ -34,6 +34,7 @@ cdef extern from "helpers.h":
     void vk_enter() noexcept
     void vk_use_stack(Py_ssize_t) noexcept
     bint vk_stack_is_full() noexcept
+    void vk_yield() noexcept nogil    
     void vk_leave_earlier() noexcept
     void vk_put(object, Py_ssize_t, PyObject *) noexcept
     object vk_new_frame(Py_ssize_t)
@@ -138,7 +139,7 @@ cdef int pause() except -1:
     _until_pause = 5000
     if PyErr_CheckSignals() < 0: interrupt()  # this also lets Python clean up objects that refer to each other
     with nogil:
-        pass
+        vk_yield()
     if _interrupted:
         _interrupted = False
         raise KeyboardInterrupt
