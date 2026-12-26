@@ -42,7 +42,7 @@ def codes(source, folder=None):
     return [error.code for error in run(source, folder=folder)[1]]
 
 
-def play(source, keys={}, frames=10, seed=None, each_frame=None, folder=None):
+def play(source, keys=None, frames=10, seed=None, each_frame=None, folder=None):
     """Run a game for a number of frames, then close its window.
 
     `keys` says what happens before a frame: {0: "+left", 5: "-left"} holds left
@@ -51,6 +51,7 @@ def play(source, keys={}, frames=10, seed=None, each_frame=None, folder=None):
     `mouse(kind, x, y)`, `wheel(amount)` and `close()`.
     """
     output = []
+    keys = keys if keys is not None else {}
     session = Session(output.append, None, random.Random(seed), folder)
     codes = {name: code for code, name in _key_codes().items()}
 

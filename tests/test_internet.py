@@ -9,19 +9,21 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
-from vokadra import ai, ai_setup
-from vokadra.web import Web
-
 from helpers import codes, output_of, play, run
+
+from vokadra import ai, ai_setup
+from vokadra import web as web_module
+from vokadra.web import Web
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 
 class Handler(BaseHTTPRequestHandler):
-    requests = []  # (method, path, headers, body)
-    replies = []  # what the AI says next: a list of pieces, or (status, body)
+    requests: ClassVar[list] = []  # (method, path, headers, body)
+    replies: ClassVar[list] = []  # what the AI says next: a list of pieces, or (status, body)
 
     def handle_request(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8")
@@ -138,6 +140,14 @@ class FetchTests(ServerTestCase):
         self.assertIn("secret", str(Handler.requests[0][2]))
         self.assertNotIn("secret", str(Handler.requests[1][2]))
 
+    def test_only_web_handlers_are_installed(self):
+        # The opener must not gain file/FTP/data handlers that could turn a
+        # redirect (or a future code path) into a local file read.
+        handlers = {type(handler).__name__ for handler in web_module._opener().handlers}
+        self.assertNotIn("FileHandler", handlers)
+        self.assertNotIn("FTPHandler", handlers)
+        self.assertNotIn("DataHandler", handlers)
+
     def test_errors(self):
         error = self.error_of(f'fetch("{self.url}/missing")')
         self.assertEqual((error.code, error.hint), ("VKR016", "It said: No such thing"))
@@ -149,7 +159,7 @@ class FetchTests(ServerTestCase):
             'fetch("http://127.0.0.1:1/")': "VKR016",
             'fetch("file:///etc/passwd")': "VKR006",
             'fetch("example.com")': "VKR006",
-            'fetch("http://[bad")': "VKR006",
+            'fetch("http://[bad")': "VKR006", 'fetch("http://127.0.0.1:0/")': "VKR006",
             "fetch(5)": "VKR006",
             f'fetch("{self.url}", {{"metod": "GET"}})': "VKR006",
             f'fetch("{self.url}", {{"method": "TRACE"}})': "VKR006",
@@ -205,6 +215,13 @@ class AskTests(ServerTestCase):
         self.assertEqual(self.sent()["model"], "big")
         self.assertEqual([(m["role"], m["content"]) for m in self.sent()["messages"]], [
             ("system", "Be kind."), ("user", "I am Seb"), ("assistant", "Hello Seb"), ("user", "Who am I?")])
+
+    def test_callback_builtin_needs_one_parameter(self):
+        # Checked before anything is sent, instead of crashing inside the host
+        # when the first piece of the answer arrives.
+        error = self.error_of('ask("Hi", push)')
+        self.assertEqual(error.code, "VKR005")
+        self.assertEqual(Handler.requests, [])
 
     def test_showing_the_answer_as_it_arrives(self):
         Handler.replies.extend([["a", "b", "c"]] * 2)
@@ -304,7 +321,7 @@ class AskTests(ServerTestCase):
             return play(self.WAITING, {1: "+space"}, frames=4,
                         each_frame=lambda game: playing.append(game) if not playing else None)
 
-    pieces = ["one", " two"]
+    pieces: ClassVar[list] = ["one", " two"]
 
     def test_the_window_keeps_drawing(self):
         game = self.wait_in_a_game(lambda game: game.key("+a"))

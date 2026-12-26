@@ -2,6 +2,7 @@
 
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 from helpers import codes, output_of, run
 
@@ -47,7 +48,22 @@ class ItemTests(unittest.TestCase):
     def test_collections_that_contain_themselves(self):
         self.assertEqual(output_of('let a = [1]\npush(a, a)\necho(a, a == a)\nlet d = {}\nd.me = d\necho(d)'),
                          '[1, [...]] true\n{"me": {...}}\n')
-        self.assertEqual(codes("let a = []\nlet b = []\npush(a, b)\npush(b, a)\necho(a == b)"), ["VKR008"])
+        # Two different containers that contain themselves in the same places are equal,
+        # instead of recursing until Python runs out of stack.
+        self.assertEqual(output_of("""
+            let a = [1]
+            push(a, a)
+            let b = [1]
+            push(b, b)
+            let c = [2]
+            push(c, c)
+            let d = {}
+            d.me = d
+            let e = {}
+            e.me = e
+            echo(a == b, a == c, d == e, contains(a, b))
+        """), "true false true true\n")
+        self.assertEqual(output_of("let a = []\nlet b = []\npush(a, b)\npush(b, a)\necho(a == b)"), "true\n")
 
     def test_extremely_deep_nesting(self):
         build = "let a = []\nlet i = 0\nwhile i < {} {{\n a = [a]\n i = i + 1\n}}\n"
@@ -176,7 +192,7 @@ class BuiltinTests(unittest.TestCase):
 
 
 class AdventureTests(unittest.TestCase):
-    WIN = ["take potion", "north", "east", "take the sword", "west", "north", "west", *["attack"] * 4,
+    WIN: ClassVar[list] = ["take potion", "north", "east", "take the sword", "west", "north", "west", *["attack"] * 4,
            "take key", "east", "go north"]
 
     def test_can_be_won(self):

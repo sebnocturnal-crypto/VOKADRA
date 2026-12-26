@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import output_of, run
+
 from vokadra import __version__
 from vokadra.interpreter import Interpreter
 from vokadra.native import core

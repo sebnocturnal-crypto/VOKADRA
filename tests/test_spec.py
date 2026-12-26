@@ -1,16 +1,15 @@
 """Keeps the written specification and the interpreter in agreement."""
 
 import re
-import unittest
 from pathlib import Path
+
+from helpers import FolderTestCase, output_of, play, run
 
 from vokadra.ai import AI
 from vokadra.builtins import make_builtins
 from vokadra.files import Files
 from vokadra.graphics import COLORS, KEYS, Graphics
 from vokadra.teach import Teacher
-
-from helpers import FolderTestCase, output_of, play, run
 
 ROOT = Path(__file__).parent.parent
 SPEC = (ROOT / "docs" / "LANGUAGE_SPEC.md").read_text(encoding="utf-8")
