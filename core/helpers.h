@@ -84,7 +84,10 @@ static inline void vk_reuse_frame(PyObject *frame) {
    it is never delivered. Yielding widens the window, and every 256th pause
    (about every 1.28 million ticks) this thread sleeps for a millisecond,
    which guarantees the main thread a turn. */
-#ifndef _WIN32
+
+#ifdef _WIN32
+void __stdcall Sleep(unsigned long);
+#else
 #include <sched.h>
 #include <time.h>
 #endif
