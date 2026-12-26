@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vokadra"
-version = "0.10.0"
+dynamic = ["version"]  # single-sourced from src/vokadra/__init__.py (see below)
 description = "The VOKADRA programming language"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,3 +18,23 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 vokadra = ["vokadra.ico", "vscode_extension/*", "_core.*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "vokadra.__version__"}
+
+# Let `python -m pytest` work on a clean clone, without installing the package first:
+# `src` makes `import vokadra` work, and `tests` makes `from helpers import ...` work.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+# The checks that catch real mistakes here, without a hail of style nits:
+# syntax and unused names, import order, common bug patterns, subprocess calls
+# that must say whether they check, mutable class attributes, blind `except`,
+# and comparing a value with itself.
+select = ["E9", "F", "I", "B", "BLE", "RUF012", "PLW1510", "PLR0124"]
