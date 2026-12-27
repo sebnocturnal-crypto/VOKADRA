@@ -27,8 +27,10 @@ if not exist "%TARGET%" goto not_installed
 set "CONFIRM="
 set /p "CONFIRM=  Remove VOKADRA from this PC? Your own .vkd files are kept [Y,N]? "
 if /I not "%CONFIRM%"=="Y" goto cancelled
+reg delete "HKCU\Software\Classes\.vkd" /f >nul 2>&1
 reg delete "HKCU\Software\Classes\.vk" /f >nul 2>&1
 reg delete "HKCU\Software\Classes\VOKADRA.Program" /f >nul 2>&1
+ie4uinit.exe -show >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$drop=@('%TARGET%\bin','%TARGET%','%TARGET%\env\Scripts','%SRC%','%SRC:~0,-1%'); $p=[Environment]::GetEnvironmentVariable('Path','User'); if ($p) { $keep=@($p -split ';' | Where-Object { $_ -and ($drop -notcontains $_) }); [Environment]::SetEnvironmentVariable('Path', ($keep -join ';'), 'User') }"
 rmdir /s /q "%TARGET%"
 if exist "%TARGET%" goto in_use
@@ -38,8 +40,10 @@ if not defined VOKADRA_NO_PAUSE pause
 endlocal & exit /b 0
 :not_installed
 echo   VOKADRA is not installed in %TARGET%.
+reg delete "HKCU\Software\Classes\.vkd" /f >nul 2>&1
 reg delete "HKCU\Software\Classes\.vk" /f >nul 2>&1
 reg delete "HKCU\Software\Classes\VOKADRA.Program" /f >nul 2>&1
+ie4uinit.exe -show >nul 2>&1
 if not defined VOKADRA_NO_PAUSE pause
 endlocal & exit /b 0
 :cancelled

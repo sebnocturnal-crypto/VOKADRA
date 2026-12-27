@@ -41,8 +41,15 @@ if not exist "%TARGET%\bin" mkdir "%TARGET%\bin"
 echo   3 of 3: Adding it to Windows...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$b='%TARGET%\bin'; $p=[Environment]::GetEnvironmentVariable('Path','User'); if (-not $p) { $p='' }; if (($p -split ';') -notcontains $b) { [Environment]::SetEnvironmentVariable('Path', (($p.TrimEnd(';') + ';' + $b).TrimStart(';')), 'User') }"
 if errorlevel 1 goto failed
+rem Language files are .vkd; .vk is kept as a legacy alias.
+if not exist "%TARGET%\app\vokadra.ico" if exist "%SRC%\vokadra.ico" copy /y "%SRC%\vokadra.ico" "%TARGET%\app\vokadra.ico" >nul
+if not exist "%TARGET%\app\vokadra.ico" if exist "%TARGET%\app\Lib\site-packages\vokadra\vokadra.ico" copy /y "%TARGET%\app\Lib\site-packages\vokadra\vokadra.ico" "%TARGET%\app\vokadra.ico" >nul
+reg add "HKCU\Software\Classes\.vkd" /ve /d "VOKADRA.Program" /f >nul
 reg add "HKCU\Software\Classes\.vk" /ve /d "VOKADRA.Program" /f >nul
 reg add "HKCU\Software\Classes\VOKADRA.Program" /ve /d "VOKADRA program" /f >nul
+reg add "HKCU\Software\Classes\VOKADRA.Program\DefaultIcon" /ve /d \"%TARGET%\app\vokadra.ico\",0" /f >nul
+rem Refresh Explorer icon cache so .vkd files show the V logo right away.
+ie4uinit.exe -show >nul 2>&1
 reg add "HKCU\Software\Classes\VOKADRA.Program\shell\open\command" /ve /d "\"%TARGET%\bin\vokadra.bat\" open \"%%1\"" /f >nul
 "%TARGET%\app\python.exe" -m vokadra version
 if errorlevel 1 goto failed

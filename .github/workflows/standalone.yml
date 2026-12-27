@@ -37,7 +37,7 @@ jobs:
           python -m pip install --target $b/Lib/site-packages pygame-ce truststore
           Copy-Item -Recurse src/vokadra $b/Lib/site-packages/
           Copy-Item -Recurse src,examples,docs $b/
-          Copy-Item pyproject.toml,README.md,MANIFEST.in,'Install VOKADRA.bat','Uninstall VOKADRA.bat',vokadra.bat $b/
+          Copy-Item pyproject.toml,README.md,MANIFEST.in,'Install VOKADRA.bat','Uninstall VOKADRA.bat',vokadra.bat,'src/vokadra/vokadra.ico' $b/
           Copy-Item LICENSE $b/LICENSE.txt
           Get-ChildItem -Recurse $b | Where-Object { $_.Name -like '*.so' -or $_.Name -eq '__pycache__' } | Remove-Item -Recurse -Force
           Set-Content -Encoding ascii $b/'Install standalone.bat' @('@echo off','chcp 65001 >nul','set "PYTHONPATH="','set "PYTHONHOME="','set "PYTHONSTARTUP="','call "%~dp0Install VOKADRA.bat"','exit /b %ERRORLEVEL%')
@@ -75,6 +75,13 @@ jobs:
           $userPath = [Environment]::GetEnvironmentVariable('Path','User')
           if (($userPath -split ';') -notcontains "$target\bin") { throw 'Install did not add bin to user PATH' }
           if (-not (Test-Path 'HKCU:\Software\Classes\.vk')) { throw 'Install did not register .vk' }
+          if (-not (Test-Path 'HKCU:\Software\Classes\.vkd')) { throw 'Install did not register .vkd' }
+          $vkdProg = (Get-ItemProperty 'HKCU:\Software\Classes\.vkd').'(default)'
+          if ($vkdProg -ne 'VOKADRA.Program') { throw '.vkd does not point at VOKADRA.Program' }
+          $defaultIcon = (Get-ItemProperty 'HKCU:\Software\Classes\VOKADRA.Program\DefaultIcon').'(default)'
+          if ($defaultIcon -notlike '*vokadra.ico*') { throw 'DefaultIcon does not point at vokadra.ico' }
+          if (-not (Test-Path "$bundle\vokadra.ico")) { throw 'Bundle is missing vokadra.ico' }
+          if (-not (Test-Path "$target\app\vokadra.ico")) { throw 'Installed app is missing vokadra.ico' }
           # Simulate the old broken install: an env built by another
           # Python. Uninstall must not run it and must remove it.
           New-Item -ItemType Directory -Force "$target\env\Scripts" | Out-Null
@@ -85,6 +92,8 @@ jobs:
           $userPath = [Environment]::GetEnvironmentVariable('Path','User')
           if (($userPath -split ';') -contains "$target\bin") { throw 'Uninstall left bin on user PATH' }
           if (Test-Path 'HKCU:\Software\Classes\.vk') { throw 'Uninstall left .vk registration behind' }
+          if (Test-Path 'HKCU:\Software\Classes\.vkd') { throw 'Uninstall left .vkd registration behind' }
+          if (Test-Path 'HKCU:\Software\Classes\VOKADRA.Program') { throw 'Uninstall left VOKADRA.Program registration behind' }
           & "$bundle\vokadra.bat" version
           Remove-Item Env:VOKADRA_TARGET
                     Remove-Item Env:PYTHONPATH,Env:PYTHONHOME
