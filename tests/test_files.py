@@ -282,7 +282,7 @@ class RunProgramTests(FolderTestCase):
         outside = Path(self.folder).parent / "outside.vkd"
         outside.write_text('echo("secret")\n', encoding="utf-8")
         self.addCleanup(outside.unlink, missing_ok=True)
-        for name in ("../outside.vkd", str(outside)):
+        for name in ("../outside.vkd", str(outside).replace(chr(92), "/")):
             with self.subTest(name=name):
                 source = f'let r = run_program("{name}")\n'
                 out = self.output_of(source + 'echo(r.ok)\necho(r.output)\necho(r.error)')
