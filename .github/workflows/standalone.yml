@@ -87,6 +87,7 @@ jobs:
           if (Test-Path 'HKCU:\Software\Classes\.vk') { throw 'Uninstall left .vk registration behind' }
           & "$bundle\vokadra.bat" version
           Remove-Item Env:VOKADRA_TARGET
+                    Remove-Item Env:PYTHONPATH,Env:PYTHONHOME
           Compress-Archive -Path $bundle -DestinationPath VOKADRA-1.0.0-standalone-win64.zip -Force
           Get-Item VOKADRA-1.0.0-standalone-win64.zip | Select-Object Name,Length
           python -c "import zipfile; z=zipfile.ZipFile('VOKADRA-1.0.0-standalone-win64.zip'); print(len(z.namelist()),'entries'); print([n for n in z.namelist() if n.count('/')<=1][:40])"
