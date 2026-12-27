@@ -141,7 +141,7 @@
             "patterns": [
                 {
                     "name": "support.function.vokadra",
-                    "match": "(?<!\\.)\\b(?:echo|write|input|fail|type|str|int|float|random|pick|parse_json|to_json|abs|min|max|round|sqrt|sin|cos|angle_to|distance|range|len|push|pop|insert|remove|contains|keys|split|join|lower|upper|trim|read_file|write_file|append_file|file_exists|save|load|window|background|rect|circle|line|text|text_width|text_height|wrap_text|image|sprite|image_width|image_height|key_down|key_pressed|edit_text|mouse_x|mouse_y|mouse_in|mouse_down|mouse_pressed|mouse_wheel|beep|play_sound|play_music|stop_music|fetch|new_chat|ask|teach)\\b(?=\\s*\\()"
+                    "match": "(?<!\\.)\\b(?:echo|write|input|fail|type|str|int|float|random|pick|parse_json|to_json|abs|min|max|round|sqrt|sin|cos|angle_to|distance|range|len|push|pop|insert|remove|contains|keys|split|join|lower|upper|trim|read_file|write_file|append_file|file_exists|run_program|save|load|window|background|rect|circle|line|text|text_width|text_height|wrap_text|image|sprite|image_width|image_height|key_down|key_pressed|edit_text|mouse_x|mouse_y|mouse_in|mouse_down|mouse_pressed|mouse_wheel|beep|play_sound|play_music|stop_music|fetch|new_chat|ask|teach)\\b(?=\\s*\\()"
                 },
                 {
                     "name": "entity.name.type.class.vokadra",

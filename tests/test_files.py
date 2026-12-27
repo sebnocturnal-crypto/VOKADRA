@@ -253,3 +253,52 @@ class WindowsPathTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunProgramTests(FolderTestCase):
+    def write_child(self, name, source):
+        (Path(self.folder) / name).write_text(source, encoding="utf-8")
+
+    def output_of(self, source):
+        return output_of(source, folder=self.folder)
+
+    def test_runs_a_good_program_and_returns_its_output(self):
+        self.write_child("child.vkd", 'echo("hi from child")\necho(6 * 7)\n')
+        out = self.output_of('let result = run_program("child.vkd")\n'
+                             'echo(result.ok)\necho(result.output)\n'
+                             'echo(result.error == "")')
+        self.assertEqual(out, "true\nhi from child\n42\n\ntrue\n")
+
+    def test_broken_program_returns_ok_false_with_error_text(self):
+        self.write_child("broken.vkd", 'echo("before")\necho(missing_name)\n')
+        out = self.output_of('let result = run_program("broken.vkd")\n'
+                             'echo(result.ok)\necho(result.error)\n'
+                             'echo("caller still alive")')
+        self.assertTrue(out.startswith("false\n"), out)
+        self.assertIn("missing_name", out)
+        self.assertTrue(out.endswith("caller still alive\n"), out)
+
+    def test_path_escape_is_refused(self):
+        outside = Path(self.folder).parent / "outside.vkd"
+        outside.write_text('echo("secret")\n', encoding="utf-8")
+        self.addCleanup(outside.unlink, missing_ok=True)
+        for name in ("../outside.vkd", str(outside)):
+            with self.subTest(name=name):
+                source = f'let r = run_program("{name}")\n'
+                out = self.output_of(source + 'echo(r.ok)\necho(r.output)\necho(r.error)')
+                self.assertTrue(out.startswith("false\n\n"), out)
+                self.assertNotIn("secret", out)
+                self.assertIn("outside", out)
+
+    def test_endless_loop_is_stopped_by_the_timeout(self):
+        from vokadra import files
+        self.write_child("loop.vkd", "while true { }\n")
+        old = files.RUN_PROGRAM_TIMEOUT
+        files.RUN_PROGRAM_TIMEOUT = 1
+        try:
+            out = self.output_of('let r = run_program("loop.vkd")\n'
+                                 'echo(r.ok)\necho(r.error)')
+        finally:
+            files.RUN_PROGRAM_TIMEOUT = old
+        self.assertTrue(out.startswith("false\n"), out)
+        self.assertIn("endless loop", out)

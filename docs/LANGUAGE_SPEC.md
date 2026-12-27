@@ -543,8 +543,21 @@ Shadow 2
 | `write_file(file, text)` | Makes a text file, replacing it if it exists. |
 | `append_file(file, text)` | Adds text to the end of a file, making it if needed. |
 | `file_exists(file)` | Whether there is a file with that name. |
+| `run_program(file)` | runs another `.vkd` program in this folder; returns a map with `ok`, `output`, and `error` |
 
 File names start from the folder of the program being run, so `"scores.save"` is next to the program and `"saves/one.save"` is in a folder inside that one. Folders are made when needed. In the interactive shell, they start from the current folder. A name that leads outside that folder — with `..`, as a full path elsewhere, or through a symbolic link — is an error, so a program can only reach files of its own. Saved values are JSON text.
+
+`run_program(file)` runs another VOKADRA program (a `.vkd` file) from inside your program and hands back a map describing what happened, instead of stopping your program. `result.ok` is `true` when the other program finished, and `false` when it hit an error, could not be found, or was refused. `result.output` holds everything the other program printed with `echo`, exactly as it printed it. `result.error` holds the kind error message when `ok` is `false`, and is an empty string when it worked. The file name is fenced to your program's own folder, exactly like the other file verbs: a name that leads outside with `..` or as a full path elsewhere is refused with `ok` set to `false`. The other program gets no keyboard input, and it is stopped after 10 seconds if it is still running, so an endless loop in it cannot hang your program forever.
+
+```text
+let result = run_program("child.vkd")
+if result.ok {
+    echo(result.output)
+} else {
+    echo(result.error)
+}
+```
+
 
 ```vokadra
 let best = load("best.save", 0)

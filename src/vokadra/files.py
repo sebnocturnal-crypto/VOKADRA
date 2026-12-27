@@ -8,6 +8,8 @@ outside it, by "..", an absolute path or a symbolic link, is an error.
 
 import difflib
 import os
+import subprocess
+import sys
 import shutil
 import tempfile
 import time
@@ -17,6 +19,8 @@ from .json_text import parse_json, to_json
 from .values import Builtin, OperationError, need, to_source
 
 MAX_FILE = 100_000_000  # bytes
+# Seconds a program started with run_program() may run before it is stopped.
+RUN_PROGRAM_TIMEOUT = 10
 
 
 class Files:
@@ -33,8 +37,65 @@ class Files:
                 Builtin("file_exists", 1, 1, self.file_exists),
                 Builtin("save", 2, 2, self.save),
                 Builtin("load", 1, 2, self.load),
+            Builtin("run_program", 1, 1, self.run_program),
             )
         }
+
+    def run_program(self, name):
+        """Run another VOKADRA program and report what happened.
+        The child runs in its own process, so a crash, a kind error, or
+        an endless loop in it cannot take the caller down with it. It
+        gets no keyboard input. Returns a map with ok (true or false),
+        output (everything the child printed), and error (the kind
+        error text, or an empty string when it worked).
+        """
+        def result(ok, output, error):
+            return {"ok": ok, "output": output, "error": error}
+        try:
+            path = self.place("run_program", name)
+        except OperationError as error:
+            text = error.message + (" " + error.hint if error.hint else "")
+            return result(False, "", text)
+        if path.suffix.lower() not in (".vkd",):
+            return result(False, "", "run_program() can only run a "
+                          "VOKADRA program, a file ending in .vkd. "
+                          'Try run_program("game.vkd").')
+        if not path.is_file():
+            return result(False, "", f"run_program() could not find "
+                          f"'{name}' in this program's folder. Check "
+                          "the name, including .vkd at the end.")
+        if getattr(sys, "frozen", False):
+            command = [sys.executable, "run", str(path)]
+            env = None
+        else:
+            command = [sys.executable, "-m", "vokadra", "run", str(path)]
+            env = dict(os.environ)
+            parent = str(Path(__file__).resolve().parent.parent)
+            old = env.get("PYTHONPATH")
+            env["PYTHONPATH"] = parent + (os.pathsep + old if old else "")
+        try:
+            done = subprocess.run(command, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace",
+                                  stdin=subprocess.DEVNULL, env=env,
+                                  timeout=RUN_PROGRAM_TIMEOUT)
+        except subprocess.TimeoutExpired as expired:
+            output = expired.stdout or ""
+            if isinstance(output, bytes):
+                output = output.decode("utf-8", "replace")
+            return result(False, output, "run_program() stopped "
+                          f"'{name}' after {RUN_PROGRAM_TIMEOUT:g} "
+                          "seconds because it was still running. It "
+                          "may be stuck in an endless loop.")
+        except OSError as error:
+            return result(False, "", "run_program() could not start "
+                          f"'{name}': {error}")
+        if done.returncode == 0:
+            return result(True, done.stdout, "")
+        lines = [line for line in done.stderr.strip().splitlines()
+                 if not line.startswith("note: this ran in plain Python")]
+        error = "\n".join(lines).strip() or ("run_program() ran "
+                f"'{name}', but it stopped with an error.")
+        return result(False, done.stdout, error)
 
     def read_file(self, name):
         path = self.find("read_file", name)
