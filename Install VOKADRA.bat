@@ -1,106 +1,68 @@
 @echo off
-setlocal
+setlocal EnableExtensions
+chcp 65001 >nul
+rem VOKADRA standalone bundle installer.
+rem This script must only ever run the Python embedded in this bundle,
+rem by its explicit path. Never use a bare python/py from PATH: a system
+rem Python of a different version (for example 3.14) loading this
+rem bundle's 3.13 DLLs crashes with a python313.dll conflict.
+rem Clear inherited Python environment variables for the same reason.
+set "PYTHONPATH="
+set "PYTHONHOME="
+set "PYTHONSTARTUP="
 title Install VOKADRA
-cd /d "%~dp0"
+set "SRC=%~dp0"
+set "EMBEDDED_PYTHON=%SRC%python.exe"
 set "TARGET=%LOCALAPPDATA%\VOKADRA"
-set "PYTHON="
-
+if defined VOKADRA_TARGET set "TARGET=%VOKADRA_TARGET%"
 echo.
 echo   Installing VOKADRA
 echo   ------------------
 echo.
-
-if not exist "pyproject.toml" (
-    echo   Please unzip VOKADRA first: right-click the zip file, choose "Extract All",
-    echo   then open the new folder and run this again.
-    goto failed
-)
-
-call :find_python
-if defined PYTHON goto have_python
-
-echo   VOKADRA needs Python 3.11 or newer, and this PC does not have it.
-where winget >nul 2>nul
-if errorlevel 1 goto python_by_hand
-echo   It is free, and Windows can download it from Microsoft's winget store now.
-echo.
-choice /c YN /m "  Install Python"
-if errorlevel 2 goto python_by_hand
-winget install --id Python.Python.3.13 --exact --scope user --accept-package-agreements --accept-source-agreements
-call :find_python
-if defined PYTHON goto have_python
-
-:python_by_hand
-echo.
-echo   Get Python from https://www.python.org/downloads/ and install it.
-echo   Then run this again.
-goto failed
-
-:have_python
-echo   1 of 3: Making a folder for VOKADRA...
-%PYTHON% -m venv --clear "%TARGET%\env"
-if errorlevel 1 (
-    echo.
-    echo   If a VOKADRA program is running, close it and try again.
-    goto failed
-)
-
-echo   2 of 3: Downloading what it needs. This can take a minute...
-"%TARGET%\env\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check .
-if errorlevel 1 (
-    echo.
-    echo   Check your internet connection and try again.
-    goto failed
-)
-if exist "build" rmdir /s /q "build"
-
-echo   3 of 3: Adding it to Windows...
-"%TARGET%\env\Scripts\python.exe" -m vokadra.windows install
+if not exist "%EMBEDDED_PYTHON%" goto no_bundle
+if not exist "%SRC%Lib\site-packages\vokadra\__main__.py" goto no_bundle
+echo   1 of 3: Checking the bundled runtime...
+"%EMBEDDED_PYTHON%" -m vokadra version >nul
 if errorlevel 1 goto failed
-
+echo   2 of 3: Copying VOKADRA to %TARGET% ...
+if /I "%SRC%"=="%TARGET%\app\" goto copied
+if not exist "%TARGET%\app" mkdir "%TARGET%\app"
+if not exist "%TARGET%\bin" mkdir "%TARGET%\bin"
+robocopy "%SRC%." "%TARGET%\app" /E /NFL /NDL /NJH /NJS /NP /R:2 /W:1 >nul
+if errorlevel 8 goto failed
+:copied
+if not exist "%TARGET%\bin" mkdir "%TARGET%\bin"
+> "%TARGET%\bin\vokadra.bat" echo @echo off
+>>"%TARGET%\bin\vokadra.bat" echo chcp 65001 ^>nul
+>>"%TARGET%\bin\vokadra.bat" echo set "PYTHONPATH="
+>>"%TARGET%\bin\vokadra.bat" echo set "PYTHONHOME="
+>>"%TARGET%\bin\vokadra.bat" echo set "PYTHONSTARTUP="
+>>"%TARGET%\bin\vokadra.bat" echo "%%~dp0..\app\python.exe" -m vokadra %%*
+echo   3 of 3: Adding it to Windows...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$b='%TARGET%\bin'; $p=[Environment]::GetEnvironmentVariable('Path','User'); if (-not $p) { $p='' }; if (($p -split ';') -notcontains $b) { [Environment]::SetEnvironmentVariable('Path', (($p.TrimEnd(';') + ';' + $b).TrimStart(';')), 'User') }"
+if errorlevel 1 goto failed
+reg add "HKCU\Software\Classes\.vk" /ve /d "VOKADRA.Program" /f >nul
+reg add "HKCU\Software\Classes\VOKADRA.Program" /ve /d "VOKADRA program" /f >nul
+reg add "HKCU\Software\Classes\VOKADRA.Program\shell\open\command" /ve /d "\"%TARGET%\bin\vokadra.bat\" open \"%%1\"" /f >nul
+"%TARGET%\app\python.exe" -m vokadra version
+if errorlevel 1 goto failed
 echo.
-echo   ============================
-echo   DONE. This is now installed:
-"%TARGET%\bin\vokadra.exe" version
-echo   ============================
+echo   VOKADRA is installed. Open a new terminal and type: vokadra version
+echo   To remove it later, run "Uninstall VOKADRA.bat" from this bundle folder.
 echo.
-echo   You can now:
-echo.
-echo   - Double-click any .vkd file to run it. Try the ones in the "examples" folder.
-echo   - Right-click a .vkd file and choose Edit to change it.
-echo   - Use the vokadra command in any NEW terminal window.
-echo.
-if exist "%APPDATA%\vokadra\ai.json" goto finished
-echo   The chatbot programs need an AI, and none is set up yet. Google Gemini is free.
-choice /c YN /m "  Set one up now"
-if errorlevel 2 goto later
-echo.
-"%TARGET%\bin\vokadra.exe" ai
-echo.
-goto finished
-
-:later
-echo   To do it later, open a new terminal and run: vokadra ai
-echo.
-
-:finished
-pause
-exit /b 0
-
+if not defined VOKADRA_NO_PAUSE pause
+endlocal & exit /b 0
+:no_bundle
+echo   This installer only works inside the VOKADRA standalone bundle,
+echo   next to its embedded python.exe. It will not use any Python
+echo   installed on this PC, because mixing versions breaks VOKADRA.
+echo   Please unzip the standalone bundle, open that folder, and run
+echo   "Install VOKADRA.bat" from inside it.
+if not defined VOKADRA_NO_PAUSE pause
+endlocal & exit /b 1
 :failed
 echo.
-echo   VOKADRA was not installed.
-echo.
-pause
-exit /b 1
-
-:find_python
-call :try_python py -3
-if not defined PYTHON call :try_python python
-if not defined PYTHON call :try_python "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
-exit /b 0
-
-:try_python
-%* -c "import sys, venv; sys.exit(sys.version_info < (3, 11))" >nul 2>nul
-if not errorlevel 1 set "PYTHON=%*"
-exit /b 0
+echo   Installing VOKADRA did not finish. If a VOKADRA program is
+echo   running, close it and try again.
+if not defined VOKADRA_NO_PAUSE pause
+endlocal & exit /b 1
