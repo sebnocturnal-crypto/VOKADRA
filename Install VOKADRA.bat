@@ -44,11 +44,17 @@ if errorlevel 1 goto failed
 rem Language files are .vkd; .vk is kept as a legacy alias.
 if not exist "%TARGET%\app\vokadra.ico" if exist "%SRC%\vokadra.ico" copy /y "%SRC%\vokadra.ico" "%TARGET%\app\vokadra.ico" >nul
 if not exist "%TARGET%\app\vokadra.ico" if exist "%TARGET%\app\Lib\site-packages\vokadra\vokadra.ico" copy /y "%TARGET%\app\Lib\site-packages\vokadra\vokadra.ico" "%TARGET%\app\vokadra.ico" >nul
+rem Delete any stale per-user choice first: a leftover UserChoice can
+rem override the ProgId (and its DefaultIcon) below, leaving blank icons.
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vkd\UserChoice" /f >nul 2>&1
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.vk\UserChoice" /f >nul 2>&1
 reg add "HKCU\Software\Classes\.vkd" /ve /d "VOKADRA.Program" /f >nul
 reg add "HKCU\Software\Classes\.vk" /ve /d "VOKADRA.Program" /f >nul
 reg add "HKCU\Software\Classes\VOKADRA.Program" /ve /d "VOKADRA program" /f >nul
-reg add "HKCU\Software\Classes\VOKADRA.Program\DefaultIcon" /ve /d \"%TARGET%\app\vokadra.ico\",0" /f >nul
+reg add "HKCU\Software\Classes\VOKADRA.Program\DefaultIcon" /ve /d "\"%TARGET%\app\vokadra.ico\",0" /f >nul
+reg add "HKCU\Software\Classes\.vkd\DefaultIcon" /ve /d "\"%TARGET%\app\vokadra.ico\",0" /f >nul
 rem Refresh Explorer icon cache so .vkd files show the V logo right away.
+ie4uinit.exe -ClearIconCache
 ie4uinit.exe -show >nul 2>&1
 reg add "HKCU\Software\Classes\VOKADRA.Program\shell\open\command" /ve /d "\"%TARGET%\bin\vokadra.bat\" open \"%%1\"" /f >nul
 "%TARGET%\app\python.exe" -m vokadra version
