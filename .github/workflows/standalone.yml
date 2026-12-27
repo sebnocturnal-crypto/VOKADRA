@@ -69,6 +69,13 @@ jobs:
           }
           $target = Join-Path $env:RUNNER_TEMP 'VOKADRA-test'
           $env:VOKADRA_TARGET = $target
+          # Seed stale UserChoice keys: install must delete them, or they
+          # can override the ProgId and its DefaultIcon (blank icons).
+          foreach ($ext in '.vkd', '.vk') {
+            $uc = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$ext\UserChoice"
+            New-Item -Path $uc -Force | Out-Null
+            Set-ItemProperty -Path $uc -Name 'ProgId' -Value 'Stale.Program'
+          }
           cmd /c "`"$bundle\Install VOKADRA.bat`""
           if ($LASTEXITCODE -ne 0) { throw 'Install VOKADRA.bat failed' }
           & "$target\bin\vokadra.bat" version
@@ -79,7 +86,13 @@ jobs:
           $vkdProg = (Get-ItemProperty 'HKCU:\Software\Classes\.vkd').'(default)'
           if ($vkdProg -ne 'VOKADRA.Program') { throw '.vkd does not point at VOKADRA.Program' }
           $defaultIcon = (Get-ItemProperty 'HKCU:\Software\Classes\VOKADRA.Program\DefaultIcon').'(default)'
-          if ($defaultIcon -notlike '*vokadra.ico*') { throw 'DefaultIcon does not point at vokadra.ico' }
+          $expectedIcon = '"' + "$target\app\vokadra.ico" + '",0'
+          if ($defaultIcon -ne $expectedIcon) { throw "VOKADRA.Program DefaultIcon is '$defaultIcon', expected '$expectedIcon'" }
+          $extIcon = (Get-ItemProperty 'HKCU:\Software\Classes\.vkd\DefaultIcon').'(default)'
+          if ($extIcon -ne $expectedIcon) { throw ".vkd DefaultIcon is '$extIcon', expected '$expectedIcon'" }
+          foreach ($ext in '.vkd', '.vk') {
+            if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$ext\UserChoice") { throw "Stale UserChoice for $ext was not deleted" }
+          }
           if (-not (Test-Path "$bundle\vokadra.ico")) { throw 'Bundle is missing vokadra.ico' }
           if (-not (Test-Path "$target\app\vokadra.ico")) { throw 'Installed app is missing vokadra.ico' }
           # Simulate the old broken install: an env built by another
