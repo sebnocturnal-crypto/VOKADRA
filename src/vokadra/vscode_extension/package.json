@@ -3,7 +3,7 @@
     "displayName": "VOKADRA",
     "description": "Colors for VOKADRA programs (.vkd files).",
     "publisher": "vokadra",
-    "version": "0.10.0",
+    "version": "1.0.0",
     "icon": "icon.png",
     "categories": ["Programming Languages"],
     "engines": { "vscode": "^1.75.0" },
