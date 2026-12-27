@@ -8,9 +8,9 @@ outside it, by "..", an absolute path or a symbolic link, is an error.
 
 import difflib
 import os
+import shutil
 import subprocess
 import sys
-import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -74,7 +74,7 @@ class Files:
             old = env.get("PYTHONPATH")
             env["PYTHONPATH"] = parent + (os.pathsep + old if old else "")
         try:
-            done = subprocess.run(command, capture_output=True, text=True,
+            done = subprocess.run(command, check=False, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace",
                                   stdin=subprocess.DEVNULL, env=env,
                                   timeout=RUN_PROGRAM_TIMEOUT)
