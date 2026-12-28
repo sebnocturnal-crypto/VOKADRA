@@ -14,6 +14,17 @@ Each phase carries one of these labels:
 - **Later** — wanted, but only after earlier phases are solid.
 - **Exploring** — an idea being evaluated; it may change shape or be dropped.
 
+## Completion rule
+
+This rule applies across every phase below. No feature is complete until all of the following are true:
+
+- Its behavior is defined.
+- Its limits are documented.
+- Its tests are reproducible.
+- Its failure behavior is predictable.
+
+Work that does not yet meet all four points may be implemented or tested, but it is not complete.
+
 ## Phase 1 — Fix what exists
 
 **Status:** In progress
@@ -38,7 +49,21 @@ Strengthen the language itself without making it harder to learn.
 - Prefer a small number of clear concepts over many overlapping ones.
 - Any syntax change must keep existing beginner programs working, or come with a clear migration path.
 
-## Phase 3 — Scalability
+## Phase 3 — Verification and conformance
+
+**Status:** Planned
+
+Prove that VOKADRA does what its specification says, the same way everywhere, and fails predictably when it cannot.
+
+- Spec-to-test coverage: map every defined behavior in the specification to at least one test, and report any behavior that has no covering test.
+- Parser and runtime fuzzing: fuzz the parser and runtime with malformed, oversized, and adversarial inputs; crashes, hangs, and silent corruption are bugs, and every failure found becomes a regression test.
+- Cross-platform conformance: the same program produces the same defined behavior on every supported platform, or the difference is documented as a limit.
+- Memory safety: verify that programs cannot escape their resource limits, corrupt host memory, or leak without bound, including under fuzzed and long-running workloads.
+- Reproducible verification: anyone can rerun the verification suite from a clean checkout and get the same result, with the commands, inputs, and expected outputs documented.
+- Formal conformance suite: maintain a versioned conformance suite that an implementation must pass to claim it implements a given version of the language.
+- Backward-compatibility policy: define what may change between versions, what must keep working, and how any breaking change is announced and migrated.
+
+## Phase 4 — Scalability
 
 **Status:** Planned
 
@@ -50,7 +75,7 @@ Programs should grow from a first script to a real project without a rewrite.
 - Long-running programs (servers, games, AI loops) should not leak memory or degrade over time.
 - Performance work is measured, not guessed: benchmarks before and after.
 
-## Phase 4 — Developer experience
+## Phase 5 — Developer experience
 
 **Status:** Planned
 
@@ -62,7 +87,7 @@ The tools around the language matter as much as the language.
 - Documentation with runnable examples for every feature, written for beginners first.
 - A REPL and playground experience that make experimenting feel safe and instant.
 
-## Phase 5 — Platforms
+## Phase 6 — Platforms
 
 **Status:** Planned
 
@@ -73,7 +98,7 @@ VOKADRA should run where its users already are.
 - Consistent file paths, text encoding, and newline handling across platforms.
 - Platform differences are hidden behind the standard library, not leaked into user programs.
 
-## Phase 6 — AI-native
+## Phase 7 — AI-native
 
 **Status:** In progress
 
@@ -85,7 +110,7 @@ AI is a verb in the language, not a bolted-on library — and always optional.
 - Programs that never use AI should never pay for it: no required accounts, keys, or network access.
 - Be transparent about what is sent to a provider and when.
 
-## Phase 7 — Game-native
+## Phase 8 — Game-native
 
 **Status:** In progress
 
@@ -97,7 +122,7 @@ Games are built in, not an afterthought.
 - Performance headroom so simple games stay smooth without optimization tricks.
 - Examples and starter games that teach by modification: change a number, see what happens.
 
-## Phase 8 — Packaging
+## Phase 9 — Packaging
 
 **Status:** Planned
 
