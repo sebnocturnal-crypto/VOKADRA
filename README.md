@@ -120,6 +120,10 @@ pip install pytest
 python -m pytest tests -q
 ```
 
+## Roadmap
+
+See the [engineering roadmap](ROADMAP.md) for where VOKADRA is headed.
+
 ## About
 
 VOKADRA is built by Sebastian — one person, a lot of late nights, and a belief that programming should be kind to beginners and that AI belongs *in* the language, not bolted on.
