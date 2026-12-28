@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .values import Builtin, Function, OperationError, need, to_source
 
+MAX_LINE_BYTES = 8 * 1024 * 1024  # one newline-JSON message, either way
 ENDING = ".brain"  # what the names of taught AIs end with
 FEWEST, MOST = 5, 1000  # examples
 LONGEST = 1000  # characters in a question or an answer
@@ -193,9 +194,24 @@ class Teacher:
 def exchange(process, request):
     """Send teacher.py a request and yield its replies."""
     try:
-        process.stdin.write(json.dumps(request) + "\n")
+        line = json.dumps(request) + "\n"
+        if len(line.encode("utf-8")) > MAX_LINE_BYTES:
+            raise OperationError(
+                "That request is too large to send to the teacher "
+                f"(over {MAX_LINE_BYTES // (1024 * 1024)} MiB in one message). "
+                "Try fewer or shorter examples."
+            )
+        process.stdin.write(line)
         process.stdin.flush()
-        for line in process.stdout:
+        while True:
+            line = process.stdout.readline(MAX_LINE_BYTES + 2)
+            if not line:
+                break
+            if len(line.encode("utf-8")) > MAX_LINE_BYTES + 1:
+                raise OperationError(
+                    "The teacher sent a message that was too large to read safely "
+                    f"(over {MAX_LINE_BYTES // (1024 * 1024)} MiB in one line), so it was stopped."
+                )
             reply = json.loads(line)
             if "problem" in reply:
                 raise _problem(reply["problem"], reply["hint"])

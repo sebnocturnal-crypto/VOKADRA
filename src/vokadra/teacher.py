@@ -28,6 +28,7 @@ from safetensors.torch import load_file, save_file
 from tokenizers import Tokenizer
 
 # Teaching
+MAX_LINE_BYTES = 8 * 1024 * 1024  # keep in step with teach.MAX_LINE_BYTES
 RANK = 8  # the size of the addition
 STRENGTH = 2
 SPEED = 1e-3
@@ -370,7 +371,12 @@ def serve(folder, write):
     requests = queue.SimpleQueue()
 
     def listen():
-        for line in sys.stdin:
+        while True:
+            line = sys.stdin.readline(MAX_LINE_BYTES + 2)
+            if not line:
+                break
+            if len(line.encode("utf-8")) > MAX_LINE_BYTES + 1:
+                os._exit(1)  # an oversized request: stopping tells VOKADRA, instead of hanging
             if not line.strip():
                 continue
             try:
@@ -421,7 +427,10 @@ def main():
     sys.stdin.reconfigure(encoding="utf-8")
 
     def write(reply):
-        _output.write(json.dumps(reply) + "\n")
+        line = json.dumps(reply) + "\n"
+        if len(line.encode("utf-8")) > MAX_LINE_BYTES:
+            line = json.dumps({"problem": "That reply was too large to send in one message."}) + "\n"
+        _output.write(line)
         _output.flush()
 
     serve(sys.argv[1], write)

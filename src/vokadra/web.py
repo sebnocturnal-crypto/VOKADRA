@@ -15,6 +15,7 @@ from . import __version__
 from .json_text import to_json
 from .values import OperationError, need, to_source, to_text, type_name
 
+MAX_BACKGROUND_QUEUE = 32  # pieces waiting for the main thread
 MAX_DOWNLOAD = 10_000_000  # bytes
 TIMEOUT = 30  # seconds of silence before giving up
 OPTIONS = ("method", "headers", "query", "body")
@@ -99,18 +100,28 @@ class Web:
 
         This keeps Ctrl+C and an open game window responding while the network is slow.
         """
-        results = queue.SimpleQueue()
+        results = queue.Queue(maxsize=MAX_BACKGROUND_QUEUE)
         stopped = threading.Event()
+        def put(item):
+            # Backpressure: wait for room instead of piling pieces up
+            # in memory, but give up once the consumer has stopped.
+            while not stopped.is_set():
+                try:
+                    results.put(item, timeout=0.05)
+                    return
+                except queue.Full:
+                    continue
+
 
         def run():
             try:
                 for piece in work():
                     if stopped.is_set():
                         return
-                    results.put((piece, None, False))
-                results.put((None, None, True))
+                    put((piece, None, False))
+                put((None, None, True))
             except BaseException as error:  # noqa: BLE001 - carried back and re-raised for the program
-                results.put((None, error, True))
+                put((None, error, True))
 
         threading.Thread(target=run, daemon=True).start()
         try:

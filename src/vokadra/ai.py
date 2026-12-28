@@ -16,6 +16,9 @@ from .values import Builtin, Function, OperationError, need
 from .web import ServerRefused, error_text, explain, read_text
 
 TIMEOUT = 300  # seconds of silence before giving up. A model on a home computer can be slow to start.
+MAX_MESSAGE_BYTES = 128 * 1024  # one message sent to the AI
+MAX_HISTORY_BYTES = 768 * 1024  # all earlier messages in the chat
+MAX_REQUEST_BYTES = 1024 * 1024  # the whole serialized request
 MAX_REPLY = 1_000_000  # characters: a streamed answer is built up in memory, so it needs a limit of its own
 
 SETUP_HINT = "Run this in your terminal: vokadra ai"
@@ -60,6 +63,7 @@ class AI:
                                  "It is given each piece of the answer as it arrives.", "VKR005")
 
         messages = _messages(chat)
+        _check_request_size(messages, message)
         messages.append({"role": "user", "content": message})
         model = chat.get("model", "")
         if model.endswith(ENDING):
@@ -82,6 +86,26 @@ class AI:
         return reply
 
 
+def _check_request_size(messages, message):
+    """Stop an oversized ask() before anything is sent."""
+    sizes = [len(item["content"].encode("utf-8")) for item in messages]
+    if sizes and max(sizes) > MAX_MESSAGE_BYTES or len(message.encode("utf-8")) > MAX_MESSAGE_BYTES:
+        raise OperationError(
+            f"ask() got a message that's too long to send (over {MAX_MESSAGE_BYTES // 1024} KiB). "
+            "Try a shorter message, or split it into smaller pieces."
+        )
+    if sum(sizes) > MAX_HISTORY_BYTES:
+        raise OperationError(
+            f"This chat's history is too long to send again (over {MAX_HISTORY_BYTES // 1024} KiB). "
+            "Start a fresh chat with new_chat() and ask there."
+        )
+    request = json.dumps({"messages": messages + [{"role": "user", "content": message}]})
+    if len(request.encode("utf-8")) > MAX_REQUEST_BYTES:
+        raise OperationError(
+            f"ask() would send a request that's too large (over {MAX_REQUEST_BYTES // 1024} KiB). "
+            "Try a shorter message, or start a fresh chat with new_chat()."
+        )
+
 def _messages(chat):
     """What to send for a chat so far. Programs can edit chats, so nothing is taken for granted."""
     instructions, history = chat.get("instructions", ""), chat.get("messages")
@@ -102,6 +126,11 @@ def _messages(chat):
 def stream_reply(web, settings, messages, model):
     """Send a conversation and yield the reply piece by piece."""
     body = json.dumps({"model": model, "messages": messages, "stream": True})
+    if len(body.encode("utf-8")) > MAX_REQUEST_BYTES:
+        raise OperationError(
+            f"ask() would send a request that is too large (over {MAX_REQUEST_BYTES // 1024} KiB). "
+            "Try a shorter message, or start a fresh chat with new_chat()."
+        )
     with _open(web, settings, "/chat/completions", "POST", body) as response:
         if "event-stream" not in response.headers.get("Content-Type", ""):
             piece = _piece(settings, _json(read_text(response)), "message")[0]
