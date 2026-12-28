@@ -52,7 +52,7 @@ class Loader:
             self.loading.pop()
 
     def _load(self, node, shown_folder):
-        name, file = node.name, node.name + ".vkd"
+        name, file = node.name, (node.path or node.name) + ".vkd"
         if name in self.loading:
             message = (f"{file} cannot import itself." if name == self.loading[-1]
                        else f"These files import each other in a circle: "
@@ -60,7 +60,11 @@ class Loader:
             return [ImportFailure("VKI002", message, node.span,
                                   "Move what they share into another file that both can import.")]
         try:
-            nearby = [entry.name for entry in os.scandir(self.folder) if entry.is_file()]
+            nearby = [
+                os.path.relpath(os.path.join(root, entry), self.folder).replace(os.sep, "/")
+                for root, _dirs, entries in os.walk(self.folder)
+                for entry in entries
+            ]
             # Compared exactly, so a program that works on Windows works everywhere.
             if file not in nearby:
                 close = difflib.get_close_matches(file, [n for n in nearby if n.endswith(".vkd")], n=1, cutoff=0.6)

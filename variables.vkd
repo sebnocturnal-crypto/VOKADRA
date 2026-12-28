@@ -1,8 +1,0 @@
-let name = "Sebastian"
-const MAX_HEALTH = 100
-let health = MAX_HEALTH
-
-health = health - 25
-
-echo(name, "has", health, "of", MAX_HEALTH, "health")
-echo("alive:", health > 0)

@@ -5,12 +5,14 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from . import __version__
 from .ai_setup import setup
 from .modules import decode
 from .native import core, why_not
+from .reload import FileWatcher
 from .repl import repl
 from .session import Session
 from .teach_setup import setup as set_up_teaching
@@ -24,6 +26,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", metavar="command")
     run = commands.add_parser("run", help="run a program")
     run.add_argument("file")
+    run.add_argument("--watch", action="store_true", help="re-run whenever a .vkd file changes")
     check = commands.add_parser("check", help="look for errors without running")
     check.add_argument("file")
     open_ = commands.add_parser("open", help="run a program and keep its results on screen (used for double-clicks)")
@@ -37,7 +40,7 @@ def main(argv=None):
     _use_utf8()
     try:
         if args.command == "run":
-            return _run(args.file)
+            return _watch(args.file) if args.watch else _run(args.file)
         if args.command == "open":
             return _open(args.file)
         if args.command == "check":
@@ -109,6 +112,25 @@ def _run(path, session=None):
     if any(error.code in ("VKI001", "VKR019") for error in errors) and _is_inside_zip(path):
         print(ZIP_ADVICE, file=sys.stderr)
     return PROGRAM_ERROR if errors else OK
+
+
+def _watch(path, poll=0.25):
+    """Run `path`, then re-run whenever it or any .vkd file in its folder changes."""
+    root = Path(path).resolve().parent
+    watcher = FileWatcher(root.rglob("*.vkd"))
+    watcher.watch(Path(path).resolve())
+    print(f"[watch] Running {path} (Ctrl+C to stop)...", file=sys.stderr)
+    _run(path)
+    while True:
+        time.sleep(poll)
+        for vkd in root.rglob("*.vkd"):
+            if vkd not in watcher.paths:
+                watcher.watch(vkd)
+        changed = watcher.changed()
+        if changed:
+            names = ", ".join(str(p.relative_to(root)) if p.is_relative_to(root) else str(p) for p in changed)
+            print(f"\n[watch] Reloading ({names})...", file=sys.stderr)
+            _run(path)
 
 
 def _open(path):

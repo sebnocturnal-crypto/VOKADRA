@@ -188,6 +188,34 @@ class ImportTests(FolderTestCase):
         self.assertEqual(session.enter("let tools = 1\n")[1], [])
         self.assertEqual(session.enter("tools\n"), (1, []))
 
+    def test_subdirectory_imports(self):
+        enemies = self.folder / "enemies"
+        enemies.mkdir()
+        (enemies / "boss.vkd").write_text('fn roar() { return "ROAR" }\n', encoding="utf-8")
+        (enemies / "loop.vkd").write_text("import enemies/loop\n", encoding="utf-8")
+        nested = self.folder / "world" / "levels"
+        nested.mkdir(parents=True)
+        (nested / "one.vkd").write_text('let title = "Forest"\n', encoding="utf-8")
+        self.assertEqual(
+            output_of("import enemies/boss\nimport world/levels/one\necho(boss.roar(), one.title)", folder=self.folder),
+            "ROAR Forest\n",
+        )
+        for source, code in {
+            "import missing/boss": "VKI001",
+            "import Enemies/boss": "VKI001",
+            "import enemies/Boss": "VKI001",
+            "import enemies/loop": "VKI002",
+        }.items():
+            with self.subTest(source=source):
+                self.assertEqual(codes(source, self.folder), [code])
+        typo = run("import enemies/bos", folder=self.folder)[1][0]
+        self.assertEqual(typo.code, "VKI001")
+        self.assertIn("enemies/boss", typo.hint)
+        other = self.folder / "allies"
+        other.mkdir()
+        (other / "boss.vkd").write_text("let hp = 10\n", encoding="utf-8")
+        self.assertEqual(codes("import enemies/boss\nimport allies/boss", self.folder), ["VKS002"])
+
 
 class VSCodeTests(FolderTestCase):
     def test_package(self):

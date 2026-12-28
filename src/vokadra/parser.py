@@ -113,12 +113,17 @@ class Parser:
 
     def _import(self):
         keyword = self._advance()
-        hint = "Write the file's name without quotes or .vkd, like: import shapes"
-        name = self._expect(T.IDENTIFIER, "after 'import'", hint)
+        hint = "Write the file name without quotes or .vkd, like: import shapes (or import enemies/boss for a file in a folder)"
+        name = self._expect(T.IDENTIFIER, "after import", hint)
+        segments = [name]
+        while self._at(T.SLASH):
+            self._advance()
+            segments.append(self._expect(T.IDENTIFIER, "after / in an import", hint))
         if self._at(T.DOT):
-            raise self._error("VKP002", "Expected only a name after 'import'.", hint)
+            raise self._error("VKP002", "Expected only a name after import.", "Import the whole file, then use the module name.")
         self._end_statement()
-        return ast.Import(keyword.span.to(name.span), name.value, name.span)
+        path = "/".join(segment.value for segment in segments) if len(segments) > 1 else None
+        return ast.Import(keyword.span.to(segments[-1].span), segments[-1].value, segments[-1].span, path)
 
     def _statement(self):
         type_ = self._current.type

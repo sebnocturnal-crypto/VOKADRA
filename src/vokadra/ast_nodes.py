@@ -103,7 +103,12 @@ def is_own_member(node):
 class Import(Node):
     name: str
     name_span: Span
+    path: str = ""  # relative module path using '/', e.g. "enemies/boss" (defaults to name)
     module: object = None  # filled in by modules.py
+
+    def __post_init__(self):
+        if not self.path:
+            self.path = self.name
 
 
 @dataclass(slots=True, eq=False)
