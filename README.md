@@ -75,6 +75,8 @@ while true {
 
 No imports. No API plumbing. `new_chat` starts a conversation, `ask` streams the answer. Works with Google Gemini and local Ollama models — your key, your machine, your choice.
 
+**Streaming output is provisional.** When `ask(show=...)` streams, each chunk delivered to the callback is provisional output, not a completed answer. Completion is separate: only successful completion means the full answer is final. If streaming fails partway through, partial output may already have been shown, and conversation history is committed only after successful completion — a failed or interrupted stream does not add the exchange to history. Consumers that need the complete answer should buffer the chunks and act only after successful completion, and no irreversible action should be taken based on provisional chunks alone.
+
 Read the [AI-Native Architecture Specification](docs/AI_NATIVE_SPEC.md) for how AI works as a first-class part of the language.
 
 ## Teach your own AI
