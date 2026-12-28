@@ -101,17 +101,19 @@ Download the latest release for Windows, macOS, or Linux from the [Releases page
 vokadra hello.vok
 ```
 
-Or build from source (requires Go):
+Or install from source (requires Python 3.11+):
 
 ```
-go build -o vokadra .
+pip install .
 ```
+
+The compiled Cython core is optional: if it isn't built, VOKADRA automatically falls back to plain Python. Set `VOKADRA_PLAIN=1` to force the Python fallback.
 
 ## Developing
 
 ```
-go test ./...
-go vet ./...
+pip install pytest
+python -m pytest tests -q
 ```
 
 ## About
@@ -122,4 +124,4 @@ VOKADRA is built by Sebastian — one person, a lot of late nights, and a belief
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Apache-2.0 — see [LICENSE](LICENSE).
