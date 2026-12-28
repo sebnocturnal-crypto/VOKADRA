@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -21,7 +22,61 @@ from .values import Builtin, OperationError, need, to_source
 MAX_FILE = 100_000_000  # bytes
 # Seconds a program started with run_program() may run before it is stopped.
 RUN_PROGRAM_TIMEOUT = 10
+# Most bytes of output (stdout and stderr together) run_program() will
+# keep from a child. Past this the child is stopped, so a program that
+# prints endlessly cannot fill memory before the timeout above.
+RUN_PROGRAM_OUTPUT_LIMIT = 1_000_000  # about 1 MB
 
+
+
+def _run_bounded(command, env):
+    """Run a child, keeping at most RUN_PROGRAM_OUTPUT_LIMIT bytes.
+
+    Both pipes are read as the child writes, and stdout and stderr share
+    the limit. A child that passes it is stopped at once instead of
+    being allowed to fill memory until the timeout. Returns
+    (returncode, stdout, stderr, timed_out, too_much).
+    """
+    limit = RUN_PROGRAM_OUTPUT_LIMIT
+    process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE,
+                               stdin=subprocess.DEVNULL, env=env)
+    kept = {"stdout": [], "stderr": []}
+    state = {"total": 0, "too_much": False}
+    lock = threading.Lock()
+
+    def drain(name, stream):
+        while True:
+            chunk = stream.read1(8192)
+            if not chunk:
+                return
+            with lock:
+                room = limit - state["total"]
+                if room > 0:
+                    kept[name].append(chunk[:room])
+                state["total"] += len(chunk)
+                stop = state["total"] > limit and not state["too_much"]
+                state["too_much"] = state["too_much"] or stop
+            if stop:
+                process.kill()
+
+    readers = [threading.Thread(target=drain, args=(name, stream), daemon=True)
+               for name, stream in (("stdout", process.stdout),
+                                    ("stderr", process.stderr))]
+    for reader in readers:
+        reader.start()
+    timed_out = False
+    try:
+        returncode = process.wait(timeout=RUN_PROGRAM_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        process.kill()
+        returncode = process.wait()
+    for reader in readers:
+        reader.join()
+    stdout = b"".join(kept["stdout"]).decode("utf-8", "replace")
+    stderr = b"".join(kept["stderr"]).decode("utf-8", "replace")
+    return returncode, stdout, stderr, timed_out, state["too_much"]
 
 class Files:
     def __init__(self, folder=None):
@@ -74,28 +129,28 @@ class Files:
             old = env.get("PYTHONPATH")
             env["PYTHONPATH"] = parent + (os.pathsep + old if old else "")
         try:
-            done = subprocess.run(command, check=False, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace",
-                                  stdin=subprocess.DEVNULL, env=env,
-                                  timeout=RUN_PROGRAM_TIMEOUT)
-        except subprocess.TimeoutExpired as expired:
-            output = expired.stdout or ""
-            if isinstance(output, bytes):
-                output = output.decode("utf-8", "replace")
-            return result(False, output, "run_program() stopped "
-                          f"'{name}' after {RUN_PROGRAM_TIMEOUT:g} "
-                          "seconds because it was still running. It "
-                          "may be stuck in an endless loop.")
+            returncode, stdout, stderr, timed_out, too_much = _run_bounded(command, env)
         except OSError as error:
             return result(False, "", "run_program() could not start "
                           f"'{name}': {error}")
-        if done.returncode == 0:
-            return result(True, done.stdout, "")
-        lines = [line for line in done.stderr.strip().splitlines()
+        if too_much:
+            return result(False, stdout, "run_program() stopped "
+                          f"'{name}' because it printed more than "
+                          f"the limit of {RUN_PROGRAM_OUTPUT_LIMIT:,} bytes "
+                          "of output. Print less, or save big results "
+                          "to a file with write_file().")
+        if timed_out:
+            return result(False, stdout, "run_program() stopped "
+                          f"'{name}' after {RUN_PROGRAM_TIMEOUT:g} "
+                          "seconds because it was still running. It "
+                          "may be stuck in an endless loop.")
+        if returncode == 0:
+            return result(True, stdout, "")
+        lines = [line for line in stderr.strip().splitlines()
                  if not line.startswith("note: this ran in plain Python")]
         error = "\n".join(lines).strip() or ("run_program() ran "
                 f"'{name}', but it stopped with an error.")
-        return result(False, done.stdout, error)
+        return result(False, stdout, error)
 
     def read_file(self, name):
         path = self.find("read_file", name)

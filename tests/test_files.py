@@ -318,6 +318,23 @@ class RunProgramTests(FolderTestCase):
                 self.assertNotIn("secret", out)
                 self.assertIn("outside", out)
 
+    def test_output_limit_stops_a_loud_program_with_kind_error(self):
+        from vokadra import files
+
+        self.write_child("loud.vkd", 'echo("0123456789")\n' * 20)
+        old = files.RUN_PROGRAM_OUTPUT_LIMIT
+        files.RUN_PROGRAM_OUTPUT_LIMIT = 64
+        try:
+            out = self.output_of('let r = run_program("loud.vkd")\n'
+                                 'echo(r.ok)\necho(r.output)\necho(r.error)')
+        finally:
+            files.RUN_PROGRAM_OUTPUT_LIMIT = old
+        self.assertTrue(out.startswith("false\n"), out)
+        self.assertIn("printed more than the limit of 64 bytes", out)
+        self.assertIn("write_file()", out)
+        # Kept output is bounded too: all 20 lines would be 220 characters.
+        self.assertLess(len(out), 400)
+
     def test_endless_loop_is_stopped_by_the_timeout(self):
         from vokadra import files
         self.write_child("loop.vkd", "while true { }\n")
