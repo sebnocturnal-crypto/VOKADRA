@@ -1,0 +1,108 @@
+// COIN CATCHER. Move the mouse to catch coins. Watch out for bombs!
+// The pictures and sounds are files in this folder. Swap them for your own.
+
+const WIDTH = 800
+const HEIGHT = 600
+const CHEST = 110        // sizes in pixels
+const ITEM = 56
+
+window(WIDTH, HEIGHT, "Coin Catcher")
+play_music("music.ogg", 0.4)
+
+let best = load("coin_catcher.save", 0)
+let playing = false
+let score = 0
+let lives = 3
+let falling = []         // like {"file": "coin.png", "x": 100, "y": 0, "speed": 4}
+let wait = 0             // frames until the next one falls
+
+fn start() {
+    playing = true
+    score = 0
+    lives = 3
+    falling = []
+}
+
+fn update() {
+    if not playing {
+        if mouse_pressed() {
+            start()
+        }
+        return
+    }
+
+    wait -= 1
+    if wait <= 0 {
+        drop()
+    }
+
+    let still_falling = []
+    for item in falling {
+        item.y += item.speed
+        if caught(item) {
+            catch_item(item)
+        } else if item.y < HEIGHT {
+            push(still_falling, item)
+        }
+    }
+    falling = still_falling
+}
+
+fn drop() {
+    let file = "coin.png"
+    if random() < 0.3 {
+        file = "bomb.png"
+    }
+    let speed = random(3, 5) + score / 15    // faster and faster
+    push(falling, {"file": file, "x": random(0, WIDTH - ITEM), "y": -ITEM, "speed": speed})
+    wait = max(15, 45 - score)
+}
+
+fn chest_x() {
+    return max(0, min(WIDTH - CHEST, mouse_x() - CHEST / 2))
+}
+
+fn caught(item) {
+    let x = chest_x()
+    let top = HEIGHT - CHEST + 15
+    return item.x + ITEM > x and item.x < x + CHEST and item.y + ITEM > top and item.y < top + 40
+}
+
+fn catch_item(item) {
+    if item.file == "coin.png" {
+        score += 1
+        play_sound("coin.wav", 0.5)
+        return
+    }
+    lives -= 1
+    play_sound("boom.wav")
+    if lives == 0 {
+        playing = false
+        if score > best {
+            best = score
+            save("coin_catcher.save", best)
+        }
+    }
+}
+
+fn draw() {
+    background("#1d2b4a")
+    for item in falling {
+        image(item.file, item.x, item.y, ITEM, ITEM)
+    }
+    image("chest.png", chest_x(), HEIGHT - CHEST, CHEST, CHEST)
+
+    text("Coins: " + str(score), 20, 18, 40, "gold")
+    text("Lives: " + str(lives), 20, 56, 32, "white")
+    let label = "Best: " + str(best)
+    text(label, WIDTH - text_width(label, 40) - 20, 18, 40, "silver")
+
+    if not playing {
+        centered("Coin Catcher", 200, 90, "gold")
+        centered("Click to play", 290, 44, "white")
+    }
+}
+
+fn centered(words, y, size, color) {
+    text(words, (WIDTH - text_width(words, size)) / 2, y, size, color)
+}

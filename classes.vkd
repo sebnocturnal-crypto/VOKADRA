@@ -1,0 +1,34 @@
+// A class is a blueprint. Every object made from it has its own values.
+
+class Fighter {
+    let health = 20
+
+    fn init(name, strength) {     // runs when a fighter is made
+        self.name = name
+        self.strength = strength
+    }
+
+    fn attack(other) {
+        let damage = random(1, self.strength)
+        other.health -= damage
+        echo(self.name, "hits", other.name, "for", damage)
+    }
+
+    fn is_alive() {
+        return self.health > 0
+    }
+}
+
+let attacker = Fighter("Shadow", 8)
+let defender = Fighter("Slime", 6)
+
+while attacker.is_alive() {
+    attacker.attack(defender)
+
+    // Now it is the other one's turn.
+    let next = defender
+    defender = attacker
+    attacker = next
+}
+
+echo(defender.name, "wins with", defender.health, "health left!")
