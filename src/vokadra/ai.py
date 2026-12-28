@@ -149,6 +149,17 @@ def stream_reply(web, settings, messages, model):
                     continue
                 data = line[5:].strip()
                 if data == "[DONE]":
+                    # [DONE] only ends the transport; it does not prove
+                    # the provider finished the reply. Without a
+                    # successful finish reason first, the stream was cut
+                    # off, so pieces shown so far are provisional only
+                    # and must not be treated (or remembered) as the
+                    # answer.
+                    if not finished:
+                        raise _problem(
+                            "The connection to the AI service was lost "
+                            "partway through its answer.", "Try again.",
+                        )
                     return
                 piece, last = _piece(settings, _json(data), "delta")
                 finished = finished or last
@@ -205,8 +216,11 @@ def _piece(settings, data, part):
         if not choices:
             return "", False  # some services add parts that only hold statistics
         content = (choices[0].get(part) or {}).get("content") or ""
+        # Only stop means the reply finished successfully.
+        # Other reasons (length, content_filter, ...) mean it
+        # was cut off, so they do not mark the stream complete.
         if type(content) is str:
-            return content.encode("utf-8", "replace").decode("utf-8"), bool(choices[0].get("finish_reason"))
+            return content.encode("utf-8", "replace").decode("utf-8"), choices[0].get("finish_reason") == "stop"
     except (AttributeError, KeyError, IndexError, TypeError):
         pass
     raise _unexpected()

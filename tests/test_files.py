@@ -279,6 +279,30 @@ class WindowsPathTests(unittest.TestCase):
         self.assertEqual(self.change(r"C:\b;;C:\c", remove=self.BIN), r"C:\b;;C:\c")
 
 
+
+class WindowsLineEndingTests(unittest.TestCase):
+    def test_windows_line_endings_are_normalized_to_lf(self):
+        import os
+        import sys
+
+        from vokadra import files
+
+        script = (
+            "import sys; "
+            "sys.stdout.buffer.write(b'one\\r\\ntwo\\rthree\\n'); "
+            "sys.stderr.buffer.write(b'bad\\r\\nnews\\r')"
+        )
+        code, stdout, stderr, timed_out, too_much = files._run_bounded(
+            [sys.executable, "-c", script], dict(os.environ)
+        )
+        self.assertEqual(code, 0)
+        self.assertFalse(too_much)
+        self.assertFalse(timed_out)
+        self.assertEqual(stdout, "one\ntwo\nthree\n")
+        self.assertEqual(stderr, "bad\nnews\n")
+        self.assertNotIn("\r", stdout)
+        self.assertNotIn("\r", stderr)
+
 if __name__ == "__main__":
     unittest.main()
 

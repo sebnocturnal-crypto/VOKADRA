@@ -29,6 +29,16 @@ RUN_PROGRAM_OUTPUT_LIMIT = 1_000_000  # about 1 MB
 
 
 
+def _output_text(chunks):
+    # Decode captured output, normalizing Windows line endings.
+    # Programs on Windows end lines with CRLF, and older ones with
+    # a lone CR. Normalize both to LF so a program sees the same
+    # text on every platform. This runs after the byte cap in
+    # _run_bounded, so normalizing can only shrink the output.
+    text = b"".join(chunks).decode("utf-8", "replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _run_bounded(command, env):
     """Run a child, keeping at most RUN_PROGRAM_OUTPUT_LIMIT bytes.
 
@@ -74,8 +84,8 @@ def _run_bounded(command, env):
         returncode = process.wait()
     for reader in readers:
         reader.join()
-    stdout = b"".join(kept["stdout"]).decode("utf-8", "replace")
-    stderr = b"".join(kept["stderr"]).decode("utf-8", "replace")
+    stdout = _output_text(kept["stdout"])
+    stderr = _output_text(kept["stderr"])
     return returncode, stdout, stderr, timed_out, state["too_much"]
 
 class Files:

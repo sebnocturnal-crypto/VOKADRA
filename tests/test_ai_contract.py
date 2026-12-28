@@ -156,5 +156,93 @@ class RefusedTests(unittest.TestCase):
                 self.assertNotIn("secret-key", str(caught.exception.hint))
 
 
+
+class StreamingCompletionTests(unittest.TestCase):
+    # [DONE] alone is not completion; only a successful finish
+    # reason is. Pieces shown through a callback as they arrive
+    # are provisional until the stream completes, and history is
+    # appended only after the whole stream succeeds, as in ask().
+
+    def _event(self, payload):
+        return "data: " + json.dumps(payload) + "\n\n"
+
+    def _chunk(self, text, finish_reason=None):
+        return self._event(
+            {
+                "choices": [
+                    {
+                        "delta": {"content": text},
+                        "finish_reason": finish_reason,
+                    }
+                ]
+            }
+        )
+
+    def _consume(self, body, shown, history):
+        web = FakeWeb(Response(body, "text/event-stream"))
+        pieces = []
+        for piece in ai.stream_reply(web, SETTINGS, MESSAGES, "small"):
+            shown.append(piece)
+            pieces.append(piece)
+        history.append(
+            {"role": "assistant", "content": "".join(pieces)}
+        )
+
+    def test_normal_completion_is_returned_and_remembered(self):
+        body = (
+            self._chunk("Hel")
+            + self._chunk("lo", "stop")
+            + "data: [DONE]\n\n"
+        )
+        shown, history = [], []
+        self._consume(body, shown, history)
+        self.assertEqual(shown, ["Hel", "lo"])
+        self.assertEqual(
+            history, [{"role": "assistant", "content": "Hello"}]
+        )
+
+    def test_done_without_finish_reason_is_a_failure(self):
+        body = self._chunk("partial") + "data: [DONE]\n\n"
+        shown, history = [], []
+        with self.assertRaises(OperationError) as caught:
+            self._consume(body, shown, history)
+        self.assertIn("lost partway", str(caught.exception))
+        # Callback saw provisional text; nothing is remembered.
+        self.assertEqual(shown, ["partial"])
+        self.assertEqual(history, [])
+
+    def test_unsuccessful_finish_reason_is_a_failure(self):
+        for reason in ("length", "content_filter"):
+            with self.subTest(finish_reason=reason):
+                body = (
+                    self._chunk("cut off", reason)
+                    + "data: [DONE]\n\n"
+                )
+                shown, history = [], []
+                with self.assertRaises(OperationError):
+                    self._consume(body, shown, history)
+                self.assertEqual(history, [])
+
+    def test_interrupted_stream_is_a_failure(self):
+        # Connection ends: no finish reason and no [DONE].
+        body = self._chunk("partial")
+        shown, history = [], []
+        with self.assertRaises(OperationError) as caught:
+            self._consume(body, shown, history)
+        self.assertIn("lost partway", str(caught.exception))
+        self.assertEqual(shown, ["partial"])
+        self.assertEqual(history, [])
+
+    def test_provider_error_is_a_failure(self):
+        body = self._chunk("partial") + self._event(
+            {"error": {"message": "provider exploded"}}
+        )
+        shown, history = [], []
+        with self.assertRaises(OperationError) as caught:
+            self._consume(body, shown, history)
+        self.assertIn("stopped with an error", str(caught.exception))
+        self.assertEqual(shown, ["partial"])
+        self.assertEqual(history, [])
+
 if __name__ == "__main__":
     unittest.main()

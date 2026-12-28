@@ -38,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
                 if None in reply:  # the connection drops
                     parts = parts[:reply.index(None)]
                 lines = [": comment", 'data: {"choices": []}', *("data: " + part for part in parts),
-                         "" if None in reply else "data: [DONE]"]
+                         *(("",) if None in reply else ('data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}', "data: [DONE]"))]
                 self.send(200, "\n\n".join(lines) + "\n\n", "text/event-stream")
         elif path == "/v1/models":
             self.send(200, '{"data": [{"id": "models/small"}, {"id": "big"}]}')
