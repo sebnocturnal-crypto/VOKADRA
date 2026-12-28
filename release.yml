@@ -1,0 +1,144 @@
+name: Release
+
+# Builds a wheel for every computer and Python that VOKADRA supports, each one with the
+# compiled core for that computer inside it, and opens a release with all of them attached.
+#
+# The repo ships .pyd files for Windows only, so before this existed anyone on a Mac or a
+# Linux computer quietly ran the plain-Python interpreter, which is several times slower.
+#
+# Tag a version to run it:  git tag v0.11.0 && git push origin v0.11.0
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  wheels:
+    name: Wheel / ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    env:
+      DIST: dist
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Build the compiled core
+        if: runner.os != 'Windows'   # Windows already ships a .pyd for each of these
+        run: |
+          python -m pip install cython ziglang
+          python core/build.py
+      - name: Check the core really is the one in core/
+        # core/build.py stamps each core with a fingerprint of its sources. On Windows
+        # the shipped .pyd is used as it stands, so this is what stops a release whose
+        # Windows core was forgotten and is older than the sources beside it.
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, sys
+          text = "".join(pathlib.Path("core", n).read_text(encoding="utf-8")
+                         for n in ("_core.pyx", "helpers.h"))
+          want = "source-" + hashlib.sha256(text.encode()).hexdigest()[:16]
+          sys.path.insert(0, "src")
+          import vokadra._core as core
+          print(f"core fingerprint: {core.SOURCE} (sources say {want})")
+          if core.SOURCE != want:
+              sys.exit("This core was built from older sources. Rebuild it (see RELEASING.md) and commit the result, then tag again.")
+          PY
+      - name: Build the wheel, with the core inside it
+        # A wheel built on a computer with the compiled core must not call itself
+        # "py3-none-any": that name tells pip it works everywhere, and pip believes it,
+        # so a Linux wheel would be sent to a Mac. packaging.tags knows the right name.
+        shell: bash   # Windows runners default to PowerShell, which has no heredocs
+        run: |
+          python -m pip install build packaging
+          mkdir -p dist
+          python -m build --wheel --outdir built
+          python - <<'PY'
+          import glob, os, sys, shutil
+          import packaging.tags
+          wheel = glob.glob("built/*.whl")[0]
+          part = os.path.basename(wheel).split("-")
+          name = "-".join([part[0], part[1], str(next(packaging.tags.sys_tags())).replace(".", "_")]) + ".whl"
+          shutil.move(wheel, os.path.join("dist", name))
+          print("renamed to", name)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}-cp${{ matrix.python-version }}
+          path: dist/*.whl
+
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Build the sdist
+        run: |
+          python -m pip install build
+          python -m build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  release:
+    name: Put it all on the release page
+    needs: [wheels, sdist]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Check that every wheel names the computer it belongs to
+        # A wheel that calls itself "any" would be offered to everyone and would not
+        # work; better to stop the release here than to publish one. Each of the
+        # 3 computers x 5 Pythons in the matrix must leave exactly one wheel, and
+        # none of them may claim to fit every computer.
+        shell: bash
+        run: |
+          python -m pip install packaging
+          python - <<'PY'
+          import glob, os, sys
+          from packaging.utils import parse_wheel_filename
+          wheels = sorted(glob.glob("dist/*.whl"))
+          print("wheels:", *wheels, sep="\n  ")
+          bad = []
+          for wheel in wheels:
+              _, _, _, tags = parse_wheel_filename(os.path.basename(wheel))
+              platforms = {t.platform for t in tags}
+              if platforms == {"any"}:
+                  bad.append(wheel + ": says it works on every computer")
+          wanted = {(f"cp{v}", f"cp{v}") for v in ("311", "312", "313", "314", "315")}
+          seen = {(t.interpreter, t.abi) for wheel in wheels
+                  for t in parse_wheel_filename(os.path.basename(wheel))[3]}
+          # Each Python tag appears on several computers, so check coverage and count.
+          if len(wheels) != 15:
+              bad.append(f"expected 15 wheels (3 computers x 5 Pythons), found {len(wheels)}")
+          if wanted - seen:
+              bad.append(f"missing Pythons: {sorted(wanted - seen)}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("all 15 wheels name a specific computer and Python")
+          PY
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
