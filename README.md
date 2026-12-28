@@ -38,6 +38,8 @@ fn draw() {
 
 Snake, a 2D platformer, a raycaster, and more live in [`examples/`](examples).
 
+Read the [Game-Native Architecture Specification](docs/GAME_NATIVE_SPEC.md) for how games work as a first-class capability.
+
 ## The language
 
 Classes, closures, modules, pattern matching, lists, maps, strings, file I/O, JSON, and a standard library — everything you'd expect, with error messages that assume you're new:
