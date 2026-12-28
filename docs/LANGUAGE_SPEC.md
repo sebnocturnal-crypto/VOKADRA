@@ -1,4 +1,4 @@
-# VOKADRA 0.10 Language Specification
+# VOKADRA 1.0.0 Language Specification
 
 This document defines what VOKADRA programs mean. If the interpreter disagrees with it, one of them has a bug.
 The test suite runs every example below that is followed by its output.

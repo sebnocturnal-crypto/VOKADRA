@@ -23,12 +23,16 @@ No stack traces. No cryptic codes. Just what happened, where, and what to try ne
 A window, shapes, sprites, keyboard, mouse, and sound are part of the language — no engine to install:
 
 ```vokadra
-game_window(640, 480, "Hello")
-while game_running() {
-    game_clear(20, 20, 40)
-    game_circle(320, 240, 50, 255, 200, 0)
-    game_text("Hello, VOKADRA!", 240, 380, 24, 255, 255, 255)
-    game_frame()
+window(640, 480, "My Game")
+let x = 100
+fn update() {
+    x += 2
+    if x > 640 { x = 0 }
+}
+fn draw() {
+    background("navy")
+    circle(x, 240, 30, "gold")
+    rect(20, 420, 120, 24, "white")
 }
 ```
 
@@ -72,33 +76,27 @@ No imports. No API plumbing. `new_chat` starts a conversation, `ask` streams the
 ## Teach your own AI
 
 ```vokadra
-const EXAMPLES = [
-    ["Who are you?", "Beep boop! I am Blip, a tiny robot from Mars!"],
-    ["What is your favorite food?", "I run on electricity, but I dream about pizza."],
-    ["Tell me a joke.", "Why did the robot go on vacation? It needed to recharge!"],
-]
-
-let bot = teach(EXAMPLES, { epochs: 300 })
-echo(ask(bot, "Who are you?"))
+let EXAMPLES = [["Who are you?", "I am Blip, a tiny robot."], ["What is your name?", "Blip."], ["Are you a robot?", "Yes, a tiny robot."], ["What do you like?", "I like stars and beeps."], ["Say hello.", "Hello, human. Beep."]]
+teach("blip.brain", EXAMPLES)
+let chat = new_chat("You are Blip.", "blip.brain")
+echo(ask(chat, "Who are you?"))
 ```
 
-`teach` trains a small neural network **from scratch, inside VOKADRA** — no Python, no GPU, no cloud. It runs on your CPU in seconds and learns to answer in its own words. Save it, load it, ship it with your game.
+`teach` fine-tunes Qwen2.5-0.5B with a LoRA adapter - it does not train a model from scratch. Give it a brain name and at least five examples; it returns no bot object, so chat with the saved brain via `new_chat` and `ask`. After a one-time setup download of the base model, training and chatting run offline. A from-scratch model is separate private work and is not claimed here.
 
 ## Speed
 
-VOKADRA ships with a compiled core. `vokadra build` turns your program into a single standalone executable — no interpreter to install on the other end:
+VOKADRA has a Cython-accelerated interpreter core, with a pure-Python fallback when the compiled extension is unavailable. That is a compiled interpreter core, not a native machine-code compiler for VOKADRA programs.
 
-```
-vokadra build game.vok -o game
-./game
-```
+Three separate things, to be clear: (1) the standalone distribution bundles an embedded Python, so users do not need Python installed; (2) the compiled Cython core accelerates the interpreter itself, with a Python fallback; (3) VOKADRA does not claim to compile your programs into independently compiled native executables - there is no `vokadra build` command (the CLI provides run/check/open/repl/ai/teach/version).
+
 
 ## Install
 
 Download the latest release for Windows, macOS, or Linux from the [Releases page](https://github.com/sebnocturnal-crypto/VOKADRA/releases), unzip it, and run:
 
 ```
-vokadra hello.vok
+vokadra run hello.vkd
 ```
 
 Or install from source (requires Python 3.11+):
