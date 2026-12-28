@@ -73,6 +73,8 @@ while true {
 
 No imports. No API plumbing. `new_chat` starts a conversation, `ask` streams the answer. Works with Google Gemini and local Ollama models — your key, your machine, your choice.
 
+Read the [AI-Native Architecture Specification](docs/AI_NATIVE_SPEC.md) for how AI works as a first-class part of the language.
+
 ## Teach your own AI
 
 ```vokadra
