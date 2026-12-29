@@ -16,3 +16,4 @@ graft benchmarks
 global-exclude *.pyc
 global-exclude *.pyo
 global-exclude __pycache__
+include setup.py

@@ -36,7 +36,7 @@ fn draw() {
 }
 ```
 
-Snake, a 2D platformer, a raycaster, and more live in [`examples/`](examples).
+Snake, Pong, Coin Catcher, Space Battle, and more live in [`examples/`](examples).
 
 Read the [Game-Native Architecture Specification](docs/GAME_NATIVE_SPEC.md) for how games work as a first-class capability.
 
@@ -99,13 +99,13 @@ Three separate things, to be clear: (1) the standalone distribution bundles an e
 
 ## Install
 
-Download the latest release for Windows, macOS, or Linux from the [Releases page](https://github.com/sebnocturnal-crypto/VOKADRA/releases), unzip it, and run:
+On Windows, download the latest release from the [Releases page](https://github.com/sebnocturnal-crypto/VOKADRA/releases), unzip it, and run:
 
 ```
 vokadra run hello.vkd
 ```
 
-Or install from source (requires Python 3.11+):
+On macOS or Linux, install from source for now (requires Python 3.11+); release bundles for those systems are not published yet:
 
 ```
 pip install .
@@ -116,7 +116,7 @@ The compiled Cython core is optional: if it isn't built, VOKADRA automatically f
 ## Developing
 
 ```
-pip install pytest
+pip install -e . pytest
 python -m pytest tests -q
 ```
 
