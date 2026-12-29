@@ -70,7 +70,11 @@ class Loader:
                 close = difflib.get_close_matches(file, [n for n in nearby if n.endswith(".vkd")], n=1, cutoff=0.6)
                 hint = f"Did you mean '{close[0].removesuffix('.vkd')}'?" if close else f"VOKADRA looked in {self.folder}"
                 return [ImportFailure("VKI001", f"There is no file called '{file}' to import.", node.name_span, hint)]
-            data = (self.folder / file).read_bytes()
+            candidate = (self.folder / file).resolve()
+            if not candidate.is_relative_to(self.folder.resolve()):
+                return [ImportFailure("VKI001", f"'{file}' leads outside the program folder, so it cannot be imported.", node.name_span,
+                                      "Copy the file into the program folder and import that copy.")]
+            data = candidate.read_bytes()
         except OSError as error:
             return [ImportFailure("VKI001", f"'{file}' cannot be read: {error.strerror}.", node.name_span)]
 
