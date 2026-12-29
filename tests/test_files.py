@@ -216,6 +216,20 @@ class ImportTests(FolderTestCase):
         (other / "boss.vkd").write_text("let hp = 10\n", encoding="utf-8")
         self.assertEqual(codes("import enemies/boss\nimport allies/boss", self.folder), ["VKS002"])
 
+    def test_symlink_leading_outside_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as outside:
+            secret = Path(outside) / "peek.vkd"
+            secret.write_text('let n = 99\n', encoding="utf-8")
+            try:
+                (self.folder / "peek.vkd").symlink_to(secret)
+                (self.folder / "real.vkd").write_text('let n = 3\n', encoding="utf-8")
+                (self.folder / "alias.vkd").symlink_to(self.folder / "real.vkd")
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            self.assertEqual(codes("import peek", self.folder), ["VKI001"])
+            self.assertEqual(output_of("import alias\necho(alias.n)", folder=self.folder), "3\n")
+
 
 class VSCodeTests(FolderTestCase):
     def test_package(self):
