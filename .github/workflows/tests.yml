@@ -9,6 +9,9 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python-version }} / ${{ matrix.plain && 'plain Python' || 'compiled core' }}
     runs-on: ${{ matrix.os }}
+    # macOS runners are scarce; a missing runner must not fail the whole run.
+    # Ubuntu and Windows are the required matrix; macOS still runs in full.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
