@@ -94,7 +94,7 @@ echo(ask(chat, "Who are you?"))
 
 VOKADRA has a Cython-accelerated interpreter core, with a pure-Python fallback when the compiled extension is unavailable. That is a compiled interpreter core, not a native machine-code compiler for VOKADRA programs.
 
-Three separate things, to be clear: (1) the standalone distribution bundles an embedded Python, so users do not need Python installed; (2) the compiled Cython core accelerates the interpreter itself, with a Python fallback; (3) VOKADRA does not claim to compile your programs into independently compiled native executables - there is no `vokadra build` command (the CLI provides run/check/open/repl/ai/teach/version).
+Three separate things, to be clear: (1) the standalone distribution bundles an embedded Python, so users do not need Python installed; (2) the compiled Cython core accelerates the interpreter itself, with a Python fallback; (3) `vokadra build game.vkd` bundles your program together with the interpreter into one executable you can share (it needs PyInstaller once: `pip install pyinstaller`) - it is a bundled interpreter, not native machine code compiled from VOKADRA, so VOKADRA does not claim to compile your programs into independently compiled native executables (the CLI provides run/check/open/repl/ai/teach/build/version).
 
 
 ## Install
