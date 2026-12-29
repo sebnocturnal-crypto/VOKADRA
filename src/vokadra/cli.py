@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .ai_setup import setup
+from .build import build_executable
 from .modules import decode
 from .native import core, why_not
 from .reload import FileWatcher
@@ -31,6 +32,9 @@ def main(argv=None):
     check.add_argument("file")
     open_ = commands.add_parser("open", help="run a program and keep its results on screen (used for double-clicks)")
     open_.add_argument("file")
+    build = commands.add_parser("build", help="bundle a program into one executable file")
+    build.add_argument("file")
+    build.add_argument("-o", "--output", help="where to put the executable (default: program name here)")
     commands.add_parser("repl", help="open the interactive shell")
     commands.add_parser("ai", help="choose the AI that ask() uses")
     commands.add_parser("teach", help="get what teach() needs to make your own AI")
@@ -45,6 +49,12 @@ def main(argv=None):
             return _open(args.file)
         if args.command == "check":
             return _check(args.file)
+        if args.command == "build":
+            _path, problem = build_executable(args.file, args.output)
+            if problem:
+                print(f"vokadra: {problem}", file=sys.stderr)
+                return PROGRAM_ERROR
+            return OK
         if args.command == "repl":
             repl()
         elif args.command == "ai":
